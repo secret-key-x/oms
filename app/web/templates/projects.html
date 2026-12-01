@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Проєкти · OMS{% endblock %}
+{% block content %}
+<h1>Проєкти</h1>
+<div class="tabs" role="navigation" aria-label="Стан">
+  {% for key, label in status_labels.items() %}<a class="{{ 'active' if status == key }}" href="/projects?status={{ key }}">{{ label }}</a>{% endfor %}
+</div>
+
+{% if can_create %}
+<details class="card">
+  <summary class="btn primary">Новий проєкт</summary>
+  <form method="post" action="/projects" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="name" required maxlength="120" placeholder="Зустріч із ветераном"></label>
+    <label>Опис <textarea name="description" rows="3" maxlength="4000"></textarea></label>
+    <div class="two">
+      <label>Колір <select name="color">{% for key, label in colors.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>Дедлайн проєкту <input type="date" name="deadline"></label>
+    </div>
+    <div class="two">
+      <label>Керівник (за замовчуванням ви)
+        <select name="lead_id"><option value="">— я —</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+      </label>
+      {% if actor.is_owner %}
+      <label>Відділ <select name="department_id"><option value="">— без відділу —</option>{% for d in depts %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+      {% endif %}
+    </div>
+    <label>Шаблон
+      <select name="template">{% for key, label in templates.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+    </label>
+    <p class="muted">Шаблон «Організація заходу» додасть типові завдання (дата й формат, приміщення, анонс, техніка, проведення, підсумки) з дедлайнами від дедлайну проєкту. Керівник проєкту стає куратором його завдань.</p>
+    <button class="btn primary" type="submit">Створити</button>
+  </form>
+</details>
+{% endif %}
+
+<div class="projgrid">
+  {% for r in rows %}{{ m.project_card(r) }}
+  {% else %}<div class="card muted">{% if status == 'active' %}Активних проєктів немає{% if can_create %}. Створіть перший.{% endif %}{% else %}Тут поки що порожньо.{% endif %}</div>{% endfor %}
+</div>
+{% endblock %}

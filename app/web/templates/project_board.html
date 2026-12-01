@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% set p = b.project %}
+{% set info = b.info %}
+{% block title %}{{ p.name }} · OMS{% endblock %}
+{% block content %}
+<p><a href="/projects">← Проєкти</a></p>
+<div class="row">
+  <h1><span class="dot pc-{{ p.color }}"></span> {{ p.name }}</h1>
+  <span class="badge {{ info.health_class }}">{{ info.health_label }}</span>
+</div>
+<section class="card">
+  <div class="meta">
+    <div><span class="muted">Керівник</span><br>{{ info.lead or '—' }}</div>
+    <div><span class="muted">Відділ</span><br>{{ info.department or '—' }}</div>
+    <div><span class="muted">Дедлайн</span><br>{{ p.deadline.strftime('%d.%m.%Y') if p.deadline else '—' }}</div>
+    <div><span class="muted">Стан</span><br>{{ {'active': 'Активний', 'completed': 'Завершений', 'archived': 'В архіві'}[p.status] }}</div>
+  </div>
+  {% if p.description %}<p class="desc">{{ p.description }}</p>{% endif %}
+  {{ m.progress(info.stats.done, info.stats.total, info.stats.pct) }}
+  <p class="muted">Відкрито: {{ info.stats.open }}{% if info.stats.overdue %} · <span class="late">прострочено: {{ info.stats.overdue }}</span>{% endif %}{% if info.stats.help %} · <span class="late">потрібна допомога: {{ info.stats.help }}</span>{% endif %}</p>
+  {% if not b.manage %}<p class="muted">Ви бачите лише завдання, у яких берете участь.</p>{% endif %}
+</section>
+
+{% if b.manage %}
+<details class="card">
+  <summary class="btn">Налаштування проєкту</summary>
+  <form method="post" action="/projects/{{ p.id }}/edit" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="name" required maxlength="120" value="{{ p.name }}"></label>
+    <label>Опис <textarea name="description" rows="3" maxlength="4000">{{ p.description or '' }}</textarea></label>
+    <div class="two">
+      <label>Колір <select name="color">{% for key, label in colors.items() %}<option value="{{ key }}" {{ 'selected' if key == p.color }}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Дедлайн <input type="date" name="deadline" value="{{ p.deadline.isoformat() if p.deadline else '' }}"></label>
+    </div>
+    <div class="two">
+      <label>Керівник
+        <select name="lead_id"><option value="">— немає —</option>{% for u in b.people %}<option value="{{ u.id }}" {{ 'selected' if p.lead_id == u.id }}>{{ u.name }}</option>{% endfor %}</select>
+      </label>
+      {% if actor.is_owner %}
+      <label>Відділ <select name="department_id"><option value="">— без відділу —</option>{% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if p.department_id == d.id }}>{{ d.name }}</option>{% endfor %}</select></label>
+      {% endif %}
+    </div>
+    <button class="btn primary" type="submit">Зберегти</button>
+  </form>
+  <div class="actions statusbtns">
+    {% for action, label, show in [('complete', 'Завершити проєкт', p.status == 'active'), ('reopen', 'Відновити', p.status == 'completed'), ('archive', 'В архів', p.status in ('active', 'completed')), ('unarchive', 'Повернути з архіву', p.status == 'archived')] %}
+      {% if show %}<form method="post" action="/projects/{{ p.id }}/status">{{ m.csrf_field(csrf) }}<input type="hidden" name="action" value="{{ action }}"><button class="btn small" type="submit">{{ label }}</button></form>{% endif %}
+    {% endfor %}
+    <form method="post" action="/projects/{{ p.id }}/delete" data-confirm="Видалити проєкт? Це можливо лише якщо в ньому немає завдань.">{{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button></form>
+  </div>
+</details>
+{% endif %}
+
+<div class="tabs" role="navigation" aria-label="Вигляд">
+  <a class="{{ 'active' if view == 'board' }}" href="/projects/{{ p.id }}?view=board">Дошка</a>
+  <a class="{{ 'active' if view == 'list' }}" href="/projects/{{ p.id }}?view=list">Список</a>
+</div>
+<form method="get" action="/projects/{{ p.id }}" class="filters" hx-boost="false">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Пошук за назвою">
+  <select name="priority" aria-label="Пріоритет">
+    <option value="">Будь-який пріоритет</option>
+    {% for pr in priorities %}<option value="{{ pr }}" {{ 'selected' if filters.priority == pr }}>{{ priority_label(pr) }}</option>{% endfor %}
+  </select>
+  {% if b.people %}
+  <select name="assignee" aria-label="Виконавець">
+    <option value="">Усі виконавці</option>
+    {% for u in b.people %}<option value="{{ u.id }}" {{ 'selected' if filters.assignee == u.id }}>{{ u.name }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <label class="check"><input type="checkbox" name="mine" value="1" {{ 'checked' if filters.mine }}> Мої</label>
+  <label class="check"><input type="checkbox" name="overdue" value="1" {{ 'checked' if filters.overdue }}> Прострочені</label>
+  <label class="check"><input type="checkbox" name="cancelled" value="1" {{ 'checked' if filters.cancelled }}> Скасовані</label>
+  <button class="btn" type="submit">Застосувати</button>
+</form>
+{% if b.truncated %}<div class="flash bad">Показано перші 500 карток. Уточніть фільтри.</div>{% endif %}
+
+{% if view == 'list' %}
+  {% for col in b.columns %}{% if col.cards %}
+    <h2>{{ col.label }} <span class="muted">({{ col.cards|length }})</span></h2>
+    {% for c in col.cards %}{{ m.task_row(c, tz) }}{% endfor %}
+  {% endif %}{% else %}<div class="card muted">У проєкті поки що немає завдань.</div>{% endfor %}
+{% else %}
+<form id="board-move-form" method="post" action="/projects/{{ p.id }}/move" hidden>
+  {{ m.csrf_field(csrf) }}
+  <input type="hidden" name="task_id"><input type="hidden" name="to"><input type="hidden" name="note">
+</form>
+<div id="board-toast" class="flash bad toast" role="status" hidden></div>
+<p class="muted boardhint">Перетягніть картку в потрібний стовпець (на телефоні скористайтеся кнопкою «Перемістити»). Переміщення виконує ту саму дію, що й на сторінці завдання: з тими ж правами й поясненнями.</p>
+<div class="board" aria-label="Дошка проєкту">
+  {% for col in b.columns %}
+  <section class="bcol" data-status="{{ col.status }}" data-label="{{ col.label }}">
+    <header class="bhead"><span>{{ col.label }}</span><span class="count neutral">{{ col.cards|length }}</span></header>
+    {% if loop.first and b.can_add %}
+    <details class="qadd">
+      <summary class="btn small">+ Додати завдання</summary>
+      <form method="post" action="/projects/{{ p.id }}/tasks" class="stack">
+        {{ m.csrf_field(csrf) }}
+        <label>Назва <input name="title" required maxlength="300"></label>
+        <div class="two">
+          <label>Пріоритет <select name="priority">{% for pr in priorities %}<option value="{{ pr }}" {{ 'selected' if pr == 'normal' }}>{{ priority_label(pr) }}</option>{% endfor %}</select></label>
+          <label>Дедлайн <input type="datetime-local" name="deadline"></label>
+        </div>
+        <label>Виконавець <select name="assignee_id"><option value="">— поки без виконавця —</option>{% for u in b.people %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+        <button class="btn small primary" type="submit">Додати</button>
+      </form>
+    </details>
+    {% endif %}
+    {% for c in col.cards %}{% set t = c.task %}
+    <article class="bcard prio-{{ t.priority }}" {{ 'draggable=true' if c.moves }} data-task="{{ t.id }}" data-moves='{{ c.moves_json }}'>
+      <a class="btitle" href="/tasks/{{ t.id }}">{{ t.title }}</a>
+      <div class="bmeta">
+        {% if t.deadline %}<span class="{{ 'late' if c.overdue }}">{{ t.deadline|dt(tz) }}</span>{% endif %}
+        {% if t.priority in ('high', 'critical') %}<span class="badge {{ 'bad' if t.priority == 'critical' else 'warn' }}">{{ priority_label(t.priority) }}</span>{% endif %}
+      </div>
+      {% if c.progress %}<div class="prog"><progress max="{{ c.progress[1] }}" value="{{ c.progress[0] }}"></progress> <span class="muted">{{ c.progress[0] }}/{{ c.progress[1] }}</span></div>{% endif %}
+      <div class="bfoot">
+        <span class="avatars">{% for a in c.assignees[:3] %}<span class="chip {{ a.status }}" title="{{ a.name }}">{{ a.initials }}</span>{% endfor %}{% if c.assignees|length > 3 %}<span class="muted">+{{ c.assignees|length - 3 }}</span>{% endif %}</span>
+        {% if c.moves %}
+        <details class="cardmenu">
+          <summary>Перемістити</summary>
+          <form method="post" action="/projects/{{ p.id }}/move" class="stack">
+            {{ m.csrf_field(csrf) }}
+            <input type="hidden" name="task_id" value="{{ t.id }}">
+            <select name="to" aria-label="Куди перемістити">{% for mv in c.moves %}<option value="{{ mv.to }}">{{ mv.label }}{% if mv.note == 'required' %} (потрібне пояснення){% endif %}</option>{% endfor %}</select>
+            <textarea name="note" rows="2" maxlength="4000" placeholder="Пояснення або звіт (де потрібно)"></textarea>
+            <button class="btn small primary" type="submit">Перемістити</button>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+    </article>
+    {% else %}<p class="muted bempty">Порожньо</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

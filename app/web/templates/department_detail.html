@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}{{ dept.name }} · OMS{% endblock %}
+{% block content %}
+<p><a href="/departments">← Відділи</a></p>
+<h1>{{ dept.name }}</h1>
+{% if dept.description %}<p class="muted">{{ dept.description }}</p>{% endif %}
+
+{% if manage %}
+<section class="card">
+  <h2>Керування</h2>
+  <form method="post" action="/departments/{{ dept.id }}/head" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <label>Голова відділу
+      <select name="user_id">
+        <option value="">— не призначено —</option>
+        {% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.is_head }}>{{ p.last_name }} {{ p.first_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Зберегти</button>
+  </form>
+  <form method="post" action="/departments/{{ dept.id }}/members" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <label>Додати учасника без відділу
+      <select name="user_id" required>
+        <option value="" disabled selected>Оберіть</option>
+        {% for u in free_users %}<option value="{{ u.id }}">{{ u.last_name }} {{ u.first_name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit" {{ 'disabled' if not free_users }}>Додати</button>
+  </form>
+  <form method="post" action="/departments/{{ dept.id }}/delete" data-confirm="Видалити відділ?">
+    {{ m.csrf_field(csrf) }}
+    <button class="btn danger" type="submit">Видалити відділ</button>
+  </form>
+</section>
+{% endif %}
+
+<h2>Учасники ({{ people|length }})</h2>
+{% for p in people %}
+<div class="card row">
+  <div>
+    <div class="title">{{ p.last_name }} {{ p.first_name }} {% if p.is_head %}<span class="badge accent">Голова</span>{% endif %}</div>
+    <div class="muted">{% if p.telegram_username %}@{{ p.telegram_username }}{% endif %}{% if p.group_name %} · {{ p.group_name }}{% endif %}</div>
+  </div>
+  <div class="actions">
+    {{ m.tg_badge(p) }}
+    {% if manage %}
+    <form method="post" action="/members/{{ p.id }}/transfer" class="inline">
+      {{ m.csrf_field(csrf) }}
+      <input type="hidden" name="next" value="/departments/{{ dept.id }}">
+      <select name="department_id" aria-label="Перевести до відділу">
+        <option value="">— без відділу —</option>
+        {% for d in all_depts %}{% if d.id != dept.id %}<option value="{{ d.id }}">{{ d.name }}</option>{% endif %}{% endfor %}
+      </select>
+      <button class="btn small" type="submit">Перевести</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card muted">У відділі ще немає учасників.</div>
+{% endfor %}
+{% endblock %}

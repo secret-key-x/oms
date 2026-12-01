@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Оголошення · OMS{% endblock %}
+{% block content %}
+<h1>Оголошення</h1>
+<p class="muted">Важливе повідомлення для всієї організації або для відділу. Люди отримають його в дзвіночку, а прив'язані до бота ще й у Telegram.</p>
+<form method="post" action="/announcements" class="card stack">
+  {{ m.csrf_field(csrf) }}
+  <label>Кому
+    <select name="department_id">
+      {% if actor.is_owner %}<option value="">Усім учасникам</option>{% endif %}
+      {% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if form.get('department_id') == d.id|string }}>Відділ: {{ d.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Заголовок <input name="title" required maxlength="120" value="{{ form.get('title', '') }}"></label>
+  <label>Текст <textarea name="text" rows="5" maxlength="1000" required>{{ form.get('text', '') }}</textarea></label>
+  <button class="btn primary" type="submit">Надіслати</button>
+</form>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Налаштування · OMS{% endblock %}
+{% block content %}
+<h1>Профіль і налаштування</h1>
+<section class="card">
+  <div class="title">{{ me.first_name }} {{ me.last_name }}</div>
+  <div class="muted">{{ view.department_name or 'Без відділу' }}{% if view.group_name %} · {{ view.group_name }}{% endif %}</div>
+  <p>{{ m.tg_badge(view) }}</p>
+  <button class="btn" type="button" data-theme-toggle>Перемкнути тему</button>
+</section>
+
+<section class="card">
+  <h2>Сповіщення</h2>
+  <form method="post" action="/settings/notifications" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label class="check"><input type="checkbox" name="bot_enabled" value="1" {{ 'checked' if bot_enabled }}> Надсилати мені сповіщення в Telegram-бот</label>
+    <p class="muted">Внутрішні сповіщення (дзвіночок) приходять завжди. Бот отримує їх лише після прив'язки вашого Telegram.</p>
+    <button class="btn" type="submit">Зберегти</button>
+  </form>
+</section>
+
+<section class="card" data-push>
+  <h2>Сповіщення на цьому пристрої (push)</h2>
+  <input type="hidden" id="push-csrf" value="{{ csrf }}">
+  <p class="muted" data-push-status>Перевіряємо…</p>
+  <button class="btn primary" type="button" data-push-on hidden>Увімкнути</button>
+  <button class="btn" type="button" data-push-off hidden>Вимкнути</button>
+  <p class="muted">Працює в браузері й у встановленому застосунку. На iPhone спершу встановіть застосунок на початковий екран (iOS 16.4 і новіше).</p>
+</section>
+
+{% if can_keys %}
+<section class="card">
+  <h2>Дні народження</h2>
+  <form method="post" action="/settings/birthdays" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if birthday_cfg.enabled }}> Автоматично створювати завдання «Привітати з днем народження»</label>
+    <div class="two">
+      <label>Година створення (за часом організації) <input name="hour" type="number" min="0" max="23" value="{{ birthday_cfg.hour }}"></label>
+      <label>За скільки днів до дня народження <input name="days_before" type="number" min="0" max="7" value="{{ birthday_cfg.days_before }}"></label>
+    </div>
+    <button class="btn" type="submit">Зберегти</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Розділи</h2>
+  <div class="actions"><a class="btn" href="/projects">Проєкти</a><a class="btn" href="/departments">Відділи</a><a class="btn" href="/members">Команда</a><a class="btn" href="/notifications">Сповіщення</a>{% if can_keys %}<a class="btn" href="/integrations">Інтеграції</a>{% endif %}{% if actor.is_owner or actor.is_dept_head %}<a class="btn" href="/analytics">Аналітика</a>{% endif %}{% if can_keys %}<a class="btn" href="/audit">Журнал подій</a>{% endif %}</div>
+</section>
+
+<section class="card">
+  <h2>Застосунок</h2>
+  <p class="muted" data-installed hidden>Застосунок встановлено на цьому пристрої.</p>
+  <button class="btn primary" type="button" data-install hidden>Встановити застосунок</button>
+  <p class="muted">Якщо кнопки немає: на iPhone відкрийте сайт у Safari, натисніть «Поділитися» і «На початковий екран»; у Chrome на Android відкрийте меню й оберіть «Встановити застосунок».</p>
+</section>
+
+{% if can_keys %}
+<section class="card">
+  <h2>API-ключі для бота</h2>
+  <p class="muted">Документація: <a href="/api/docs" hx-boost="false">/api/docs</a>. Ключ показується один раз, збережіть його одразу.</p>
+  {% if new_key %}
+    <div class="flash ok" role="status">Новий ключ (більше не буде показано):<br><code class="key">{{ new_key }}</code></div>
+  {% endif %}
+  <form method="post" action="/settings/api-keys" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="name" required maxlength="100" placeholder="Telegram-бот"></label>
+    <fieldset><legend>Дозволи</legend>
+      {% for s in valid_scopes %}<label class="check"><input type="checkbox" name="scopes" value="{{ s }}" {{ 'checked' if s in ['members:read','members:write','links:write','auth:issue'] }}> {{ s }}</label>{% endfor %}
+    </fieldset>
+    <button class="btn primary" type="submit">Створити ключ</button>
+  </form>
+  {% for k in api_keys %}
+  <div class="row keyrow">
+    <div>
+      <div class="title">{{ k.name }} <span class="muted">oms_{{ k.key_prefix }}…</span></div>
+      <div class="muted">{{ k.scopes|join(', ') }} · {% if k.last_used_at %}востаннє {{ k.last_used_at.strftime('%d.%m.%Y %H:%M') }}{% else %}не використовувався{% endif %}</div>
+    </div>
+    {% if k.revoked_at %}<span class="badge">Відкликано</span>
+    {% else %}
+    <form method="post" action="/settings/api-keys/{{ k.id }}/revoke" data-confirm="Відкликати ключ?">
+      {{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Відкликати</button>
+    </form>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

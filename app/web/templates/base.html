@@ -1,0 +1,73 @@
+{% import '_macros.html' as m %}
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#5b5bd6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f14" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OMS">
+  <title>{% block title %}OMS{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js"></script>
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/telegram.js" defer></script>
+  <script src="/static/board.js" defer></script>
+</head>
+<body {% if me %}data-authed{% endif %} hx-boost="true" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+{% if me %}
+<div class="app">
+  <aside class="sidebar" aria-label="Головна навігація">
+    <div class="brand">OMS</div>
+    <nav>
+      <a href="/" class="{{ 'active' if path == '/' }}">Головна</a>
+      <a href="/projects" class="{{ 'active' if path.startswith('/projects') }}">Проєкти</a>
+      <a href="/tasks" class="{{ 'active' if path.startswith('/tasks') }}">Завдання</a>
+      <a href="/calendar" class="{{ 'active' if path.startswith('/calendar') }}">Календар</a>
+      <a href="/notifications" class="{{ 'active' if path.startswith('/notifications') }}">Сповіщення{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>
+      {% if actor.is_owner or actor.is_dept_head %}<a href="/announcements" class="{{ 'active' if path.startswith('/announcements') }}">Оголошення</a>{% endif %}
+      <a href="/departments" class="{{ 'active' if path.startswith('/departments') }}">Відділи</a>
+      <a href="/members" class="{{ 'active' if path.startswith('/members') }}">Команда</a>
+      {% if actor.is_owner or actor.is_dept_head %}<a href="/analytics" class="{{ 'active' if path.startswith('/analytics') }}">Аналітика</a>{% endif %}
+      {% if actor.is_owner %}<a href="/audit" class="{{ 'active' if path.startswith('/audit') }}">Журнал подій</a>{% endif %}
+      {% if actor.is_owner %}<a href="/integrations" class="{{ 'active' if path.startswith('/integrations') }}">Інтеграції</a>{% endif %}
+      <a href="/settings" class="{{ 'active' if path.startswith('/settings') }}">Налаштування</a>
+    </nav>
+    <div class="me">
+      <div class="me-name">{{ me.first_name }} {{ me.last_name }}</div>
+      <form method="post" action="/logout">{{ m.csrf_field(csrf) }}<button class="link" type="submit">Вийти</button></form>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <a href="/" class="brand">OMS</a>
+    <div class="topbar-right">
+      <a href="/notifications" class="bell" aria-label="Сповіщення{% if unread %}: непрочитаних {{ unread }}{% endif %}">{{ m.icon('bell') }}{% if unread %}<span class="count">{{ unread }}</span>{% endif %}</a>
+      <a href="/settings" class="avatar" aria-label="Профіль і налаштування">{{ me.first_name[:1] }}</a>
+    </div>
+  </header>
+
+  <main class="main" id="main">
+    {{ m.flash(flash_msg, flash_err) }}
+    {% block content %}{% endblock %}
+  </main>
+
+  <nav class="tabbar" aria-label="Навігація">
+    <a href="/" class="{{ 'active' if path == '/' }}">{{ m.icon('home') }}<span>Головна</span></a>
+    <a href="/projects" class="{{ 'active' if path.startswith('/projects') }}">{{ m.icon('board') }}<span>Проєкти</span></a>
+    <a href="/tasks" class="{{ 'active' if path.startswith('/tasks') }}">{{ m.icon('tasks') }}<span>Завдання</span></a>
+    <a href="/calendar" class="{{ 'active' if path.startswith('/calendar') }}">{{ m.icon('calendar') }}<span>Календар</span></a>
+    <a href="/settings" class="{{ 'active' if path.startswith('/settings') }}">{{ m.icon('user') }}<span>Профіль</span></a>
+  </nav>
+</div>
+{% else %}
+<main class="center">{% block bare %}{% endblock %}</main>
+{% endif %}
+</body>
+</html>

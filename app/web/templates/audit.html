@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Журнал подій · OMS{% endblock %}
+{% block content %}
+<h1>Журнал подій</h1>
+<p class="muted">Хто, що і коли змінив в організації. Записи не редагуються й не видаляються.</p>
+<form method="get" action="/audit" class="card stack" hx-boost="false">
+  <div class="two">
+    <label>Розділ
+      <select name="category">{% for key, label in categories.items() %}<option value="{{ key }}" {{ 'selected' if key == category }}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <label>Хто
+      <select name="actor">
+        <option value="">Усі</option>
+        <option value="api" {{ 'selected' if actor_filter == 'api' }}>API-ключі</option>
+        <option value="system" {{ 'selected' if actor_filter == 'system' }}>Система</option>
+        {% for a in actors %}<option value="{{ a.id }}" {{ 'selected' if actor_filter == a.id|string }}>{{ a.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="two">
+    <label>Від <input type="date" name="date_from" value="{{ date_from }}"></label>
+    <label>До <input type="date" name="date_to" value="{{ date_to }}"></label>
+  </div>
+  <button class="btn" type="submit">Показати</button>
+</form>
+<p class="muted">Записів: {{ total }}</p>
+<div class="tablewrap"><table class="log">
+  <thead><tr><th>Час</th><th>Хто</th><th>Що</th><th>Подробиці</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td>{{ e.at|dt(tz) }}</td><td>{{ e.who }}</td>
+      <td>{% if e.link %}<a href="{{ e.link }}">{{ e.label }}</a>{% else %}{{ e.label }}{% endif %}</td>
+      <td class="muted">{{ e.summary }}</td>
+    </tr>
+  {% else %}<tr><td colspan="4" class="muted">Записів немає.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Сторінки">
+  {% set qs = 'category=' ~ category ~ '&actor=' ~ actor_filter ~ '&date_from=' ~ date_from ~ '&date_to=' ~ date_to %}
+  {% if page > 1 %}<a class="btn small" href="/audit?{{ qs }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="/audit?{{ qs }}&page={{ page + 1 }}">Далі →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

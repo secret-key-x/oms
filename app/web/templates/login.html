@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Вхід · OMS{% endblock %}
+{% block bare %}
+<div class="card login">
+  <h1>Вхід в OMS</h1>
+  {{ m.flash(flash_msg, flash_err) }}
+  <p id="tg-error" class="flash bad" role="alert" hidden>Не вдалося увійти через Telegram. Ваш акаунт, імовірно, ще не прив'язаний до профілю: попросіть Голову організації прив'язати вас.</p>
+  <h2>Код із Telegram</h2>
+  <p class="muted">Відкрийте бота, оберіть «Увійти» і введіть код (діє кілька хвилин).</p>
+  <form method="post" action="/login/code" class="stack">
+    <input type="hidden" name="login_csrf" value="{{ login_csrf }}">
+    <label>Код
+      <input name="code" autocomplete="one-time-code" autocapitalize="characters" inputmode="text" required maxlength="12" placeholder="ABCD-EFGH">
+    </label>
+    <button class="btn primary" type="submit">Увійти</button>
+  </form>
+  <details class="reserve">
+    <summary>Резервний вхід для Голови організації</summary>
+    <form method="post" action="/login/password" class="stack">
+      <input type="hidden" name="login_csrf" value="{{ login_csrf }}">
+      <label>Пошта <input name="email" type="email" autocomplete="username" required></label>
+      <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit">Увійти з паролем</button>
+    </form>
+  </details>
+</div>
+{% endblock %}

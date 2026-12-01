@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Інтеграції · OMS{% endblock %}
+{% block content %}
+<h1>Інтеграції</h1>
+
+<section class="card">
+  <h2>Підключення бота через webhook</h2>
+  <p class="muted">OMS надсилає на адресу вашого бота підписаний JSON із подією (хто, що сталося, готовий текст і посилання), а доставляє повідомлення вже бот. Підійде будь-який бот. Інструкція та приклад коду: <code>docs/BOT_INTEGRATION.md</code> у проєкті.</p>
+  {% if not secrets_ok %}<div class="flash bad" role="alert">На сервері не задано SECRETS_KEY, тому створити webhook не вийде. Виконайте <code>python -m app.cli gen-secrets-key</code> і додайте результат у .env.</div>{% endif %}
+  {% if allow_private %}<p class="muted">Режим розробки: дозволено адреси у внутрішній мережі (WEBHOOK_ALLOW_PRIVATE=true). У проді вимкніть.</p>{% endif %}
+  {% if not base_url %}<p class="muted">PUBLIC_BASE_URL не задано, тому посилання у сповіщеннях будуть відносними (/tasks/...). Вкажіть адресу сайту в .env.</p>{% endif %}
+</section>
+
+{% if new_secret %}
+<div class="flash ok" role="status">Секрет webhook (показується один раз, збережіть його у боті):<br><code class="key">{{ new_secret }}</code></div>
+{% endif %}
+
+<details class="card" {{ 'open' if form }}>
+  <summary class="btn primary">Додати webhook</summary>
+  <form method="post" action="/integrations/webhooks" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="name" required maxlength="100" placeholder="Telegram-бот" value="{{ form.get('name', '') }}"></label>
+    <label>Адреса (URL, на яку надходитимуть події) <input name="url" required type="url" placeholder="https://bot.example.com/oms-webhook" value="{{ form.get('url', '') }}"></label>
+    <fieldset><legend>Події (нічого не обрано означає всі)</legend>
+      {% for key, label in event_labels.items() %}<label class="check"><input type="checkbox" name="events" value="{{ key }}"> {{ label }} <span class="muted">{{ key }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="check"><input type="checkbox" name="only_linked" value="1" checked> Надсилати лише тим, чий Telegram прив'язаний (і хто не вимкнув сповіщення в бот)</label>
+    <button class="btn primary" type="submit">Створити</button>
+  </form>
+</details>
+
+{% for e in endpoints %}
+<div class="card">
+  <div class="row">
+    <div class="grow">
+      <div class="title">{{ e.name }} <span class="badge {{ 'ok' if e.is_active else '' }}">{{ 'Активний' if e.is_active else 'Вимкнено' }}</span></div>
+      <div class="muted urlline">{{ e.url }}</div>
+      <div class="muted">Події: {% if e.events %}{{ e.events|join(', ') }}{% else %}усі{% endif %} · {{ 'лише прив\'язаним' if e.only_linked else 'усім' }}</div>
+    </div>
+    <div class="actions">
+      <form method="post" action="/integrations/webhooks/{{ e.id }}/ping">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit" {{ 'disabled' if not e.is_active }}>Тест</button></form>
+      <form method="post" action="/integrations/webhooks/{{ e.id }}/toggle">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">{{ 'Вимкнути' if e.is_active else 'Увімкнути' }}</button></form>
+      <form method="post" action="/integrations/webhooks/{{ e.id }}/delete" data-confirm="Видалити webhook разом із журналом його доставок?">{{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button></form>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card muted">Webhook ще не додано.</div>
+{% endfor %}
+
+<h2>Журнал доставки (останні 50)</h2>
+<div class="tablewrap">
+  <table class="log">
+    <thead><tr><th>Час</th><th>Webhook</th><th>Подія</th><th>Стан</th><th>Спроб</th><th>Відповідь</th><th></th></tr></thead>
+    <tbody>
+    {% for row in deliveries %}{% set d = row.d %}
+      <tr>
+        <td>{{ d.created_at|dt(tz) }}</td><td>{{ row.endpoint }}</td><td>{{ d.event }}</td>
+        <td><span class="badge {{ {'delivered': 'ok', 'pending': 'warn', 'failed': 'bad'}[d.status] }}">{{ {'delivered': 'Доставлено', 'pending': 'У черзі', 'failed': 'Помилка'}[d.status] }}</span></td>
+        <td>{{ d.attempts }}</td>
+        <td class="muted">{{ d.last_status_code or '' }} {{ d.last_error or '' }}</td>
+        <td>{% if d.status == 'failed' %}<form method="post" action="/integrations/deliveries/{{ d.id }}/retry">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">Повторити</button></form>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="muted">Доставок ще не було.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Вхідні webhook</h2>
+<p class="muted">Зовнішні сервіси (GitHub, форми, моніторинг) надсилають POST на унікальну адресу, а правила перетворюють події на завдання або сповіщення. У шаблонах тексту можна підставляти поля запиту: <code>{% raw %}{{ repository.name }}{% endraw %}</code>, а тип події: <code>{% raw %}{{ event }}{% endraw %}</code>. Опис: <code>docs/INBOUND_WEBHOOKS.md</code>.</p>
+
+{% if new_inbound %}
+<div class="flash ok" role="status">
+  Вхідний webhook «{{ new_inbound.name }}». Адреса (показується один раз):<code class="key">{{ new_inbound.url }}</code>
+  {% if new_inbound.secret %}Секрет підпису:<code class="key">{{ new_inbound.secret }}</code>{% endif %}
+</div>
+{% endif %}
+
+<details class="card" {{ 'open' if inbound_form }}>
+  <summary class="btn primary">Додати вхідний webhook</summary>
+  <form method="post" action="/integrations/inbound" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="name" required maxlength="100" placeholder="GitHub" value="{{ inbound_form.get('name', '') }}"></label>
+    <label>Перевірка підпису
+      <select name="sig_scheme">
+        <option value="none" {{ 'selected' if inbound_form.get('sig_scheme', 'none') == 'none' }}>Без підпису (захист лише секретною адресою)</option>
+        <option value="hmac_sha256" {{ 'selected' if inbound_form.get('sig_scheme') == 'hmac_sha256' }}>HMAC-SHA256 від тіла запиту</option>
+      </select>
+    </label>
+    <label>Заголовок з підписом <input name="sig_header" value="{{ inbound_form.get('sig_header', 'X-Hub-Signature-256') }}" maxlength="64"></label>
+    <label>Звідки брати тип події <input name="event_source" value="{{ inbound_form.get('event_source', 'json:type') }}" placeholder="header:X-GitHub-Event або json:type"></label>
+    <label>Звідки брати унікальний id (для дедуплікації, необов'язково) <input name="dedup_source" value="{{ inbound_form.get('dedup_source', '') }}" placeholder="header:X-GitHub-Delivery або json:id"></label>
+    <button class="btn primary" type="submit">Створити</button>
+  </form>
+</details>
+
+{% for e in inbound_endpoints %}
+<div class="card">
+  <div class="row">
+    <div class="grow">
+      <div class="title">{{ e.name }} <span class="badge {{ 'ok' if e.is_active else '' }}">{{ 'Активний' if e.is_active else 'Вимкнено' }}</span> <span class="muted">/hooks/in/{{ e.token_prefix }}…</span></div>
+      <div class="muted">Підпис: {{ 'HMAC-SHA256 (' ~ e.sig_header ~ ')' if e.sig_scheme == 'hmac_sha256' else 'немає' }} · подія: {{ e.event_source or 'не визначається' }} · id: {{ e.dedup_source or 'хеш тіла' }}</div>
+    </div>
+    <div class="actions">
+      <form method="post" action="/integrations/inbound/{{ e.id }}/toggle">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">{{ 'Вимкнути' if e.is_active else 'Увімкнути' }}</button></form>
+      <form method="post" action="/integrations/inbound/{{ e.id }}/rotate" data-confirm="Змінити адресу? Стара перестане працювати.">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">Нова адреса</button></form>
+      <form method="post" action="/integrations/inbound/{{ e.id }}/delete" data-confirm="Видалити вхідний webhook разом із журналом подій?">{{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button></form>
+    </div>
+  </div>
+  <h3>Правила</h3>
+  {% for r in e.rules %}
+  <div class="row keyrow">
+    <div class="grow">
+      <span class="badge accent">{{ r.event }}</span> →
+      <strong>{{ 'Створити завдання' if r.action == 'create_task' else 'Надіслати сповіщення' }}</strong>: {{ r.title }}
+    </div>
+    <form method="post" action="/integrations/inbound/{{ e.id }}/rules/{{ loop.index0 }}/delete">{{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button></form>
+  </div>
+  {% else %}<p class="muted">Правил немає: усі події прийматимуться й записуватимуться в журнал, але нічого не робитимуть.</p>{% endfor %}
+  <details>
+    <summary class="btn small">Додати правило</summary>
+    <form method="post" action="/integrations/inbound/{{ e.id }}/rules" class="stack">
+      {{ m.csrf_field(csrf) }}
+      <div class="two">
+        <label>Подія (шаблон, * означає будь-яку) <input name="event" value="*" maxlength="120"></label>
+        <label>Дія
+          <select name="action"><option value="notify">Надіслати сповіщення</option><option value="create_task">Створити завдання</option></select>
+        </label>
+      </div>
+      <label>Заголовок <input name="title" required maxlength="500" placeholder="Збірка {% raw %}{{ repository.name }}{% endraw %} впала"></label>
+      <fieldset><legend>Для сповіщення</legend>
+        <label>Текст <textarea name="text" rows="2" maxlength="1000"></textarea></label>
+        <div class="two">
+          <label>Кому: відділ <select name="audience_department"><option value="">—</option>{% for d in depts %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+          <label>Кому: людина <select name="audience_user"><option value="">— усі, якщо нікого не обрано —</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Для завдання</legend>
+        <label>Опис <textarea name="description" rows="2"></textarea></label>
+        <div class="two">
+          <label>Пріоритет <select name="priority">{% for pr in priorities %}<option value="{{ pr }}" {{ 'selected' if pr == 'normal' }}>{{ priority_label(pr) }}</option>{% endfor %}</select></label>
+          <label>Дедлайн через (годин) <input name="deadline_hours" type="number" min="0" max="8760"></label>
+        </div>
+        <div class="two">
+          <label>Виконавець <select name="assignee_id"><option value="">— без виконавця —</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+          <label>Відділ <select name="department_id"><option value="">— без відділу —</option>{% for d in depts %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+        </div>
+      </fieldset>
+      <button class="btn primary" type="submit">Додати правило</button>
+    </form>
+  </details>
+</div>
+{% else %}
+<div class="card muted">Вхідних webhook ще немає.</div>
+{% endfor %}
+
+<h2>Журнал вхідних подій (останні 50)</h2>
+<div class="tablewrap">
+  <table class="log">
+    <thead><tr><th>Час</th><th>Webhook</th><th>Подія</th><th>Стан</th><th>Спроб</th><th>Результат</th><th></th></tr></thead>
+    <tbody>
+    {% for row in inbound_events %}{% set ev = row.e %}
+      <tr>
+        <td>{{ ev.received_at|dt(tz) }}</td><td>{{ row.endpoint }}</td><td>{{ ev.event_type or '—' }}{% if not ev.signature_ok %} <span class="badge bad">підпис</span>{% endif %}</td>
+        <td><span class="badge {{ {'processed': 'ok', 'pending': 'warn', 'failed': 'bad', 'ignored': ''}[ev.status] }}">{{ {'processed': 'Оброблено', 'pending': 'У черзі', 'failed': 'Помилка', 'ignored': 'Без правил'}[ev.status] }}</span></td>
+        <td>{{ ev.attempts }}</td>
+        <td class="muted">{% for r in ev.result %}{{ r.result or r.error }}{% if not loop.last %}; {% endif %}{% endfor %}{% if ev.error %} {{ ev.error }}{% endif %}</td>
+        <td>{% if ev.status == 'failed' and ev.signature_ok %}<form method="post" action="/integrations/inbound-events/{{ ev.id }}/retry">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">Повторити</button></form>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="muted">Подій ще не було.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Завдання · OMS{% endblock %}
+{% block content %}
+<div class="row"><h1>Завдання</h1>{% if can_create %}<a class="btn primary desk-only" href="/tasks/new">Нове завдання</a>{% endif %}</div>
+<div class="tabs" role="navigation" aria-label="Розділ">
+  <a class="{{ 'active' if scope == 'mine' }}" href="/tasks?scope=mine&status={{ status }}">Мої</a>
+  <a class="{{ 'active' if scope == 'managed' }}" href="/tasks?scope=managed&status={{ status }}">Під моїм керівництвом</a>
+</div>
+<div class="tabs small" role="navigation" aria-label="Фільтр">
+  {% for key, label in [('open', 'Відкриті'), ('overdue', 'Прострочені'), ('closed', 'Закриті'), ('all', 'Усі')] %}
+  <a class="{{ 'active' if status == key }}" href="/tasks?scope={{ scope }}&status={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+<form method="get" action="/tasks" class="search" hx-boost="false">
+  <input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="status" value="{{ status }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Пошук за назвою">
+  <button class="btn" type="submit">Знайти</button>
+</form>
+<p class="muted">Знайдено: {{ total }}</p>
+{% for it in items %}{{ m.task_row(it, tz) }}
+{% else %}
+<div class="card muted">{% if scope == 'mine' %}Вам поки що нічого не призначено.{% else %}Тут поки що порожньо.{% endif %}</div>
+{% endfor %}
+{% if pages > 1 %}
+<nav class="pager" aria-label="Сторінки">
+  {% if page > 1 %}<a class="btn small" href="/tasks?scope={{ scope }}&status={{ status }}&q={{ q|urlencode }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="/tasks?scope={{ scope }}&status={{ status }}&q={{ q|urlencode }}&page={{ page + 1 }}">Далі →</a>{% endif %}
+</nav>
+{% endif %}
+{% if can_create %}<a class="fab" href="/tasks/new" aria-label="Нове завдання">+</a>{% endif %}
+{% endblock %}

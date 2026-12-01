@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Сповіщення · OMS{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Сповіщення</h1>
+  {% if unread %}
+  <form method="post" action="/notifications/read-all">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">Позначити все прочитаним</button></form>
+  {% endif %}
+</div>
+{% for n in rows %}
+<form method="post" action="/notifications/{{ n.id }}/open">
+  {{ m.csrf_field(csrf) }}
+  <button class="card notif {{ 'unread' if not n.read_at }}" type="submit">
+    <span class="title">{{ n.title }}</span>
+    <span class="notif-body">{{ n.body }}</span>
+    <span class="muted">{{ n.created_at|dt(tz) }}</span>
+  </button>
+</form>
+{% else %}
+<div class="card muted">Сповіщень поки що немає.</div>
+{% endfor %}
+{% if pages > 1 %}
+<nav class="pager" aria-label="Сторінки">
+  {% if page > 1 %}<a class="btn small" href="/notifications?page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="/notifications?page={{ page + 1 }}">Далі →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

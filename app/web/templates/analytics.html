@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Аналітика · OMS{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Аналітика{% if scope_name %}: {{ scope_name }}{% endif %}</h1>
+  <a class="btn small" href="/analytics/export.csv?days={{ days }}{% if selected_dept %}&department={{ selected_dept }}{% endif %}" hx-boost="false">Експорт у CSV</a>
+</div>
+<div class="tabs" role="navigation" aria-label="Період">
+  {% for p in periods %}<a class="{{ 'active' if p == days }}" href="/analytics?days={{ p }}{% if selected_dept %}&department={{ selected_dept }}{% endif %}">{{ p }} днів</a>{% endfor %}
+</div>
+{% if actor.is_owner %}
+<form method="get" action="/analytics" class="inline" hx-boost="false">
+  <input type="hidden" name="days" value="{{ days }}">
+  <label>Відділ
+    <select name="department">
+      <option value="">Уся організація</option>
+      {% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if selected_dept == d.id }}>{{ d.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">Показати</button>
+</form>
+{% endif %}
+
+<div class="grid">
+  <div class="card stat"><div class="num">{{ a.kpi.created }}</div><div>Створено за період</div></div>
+  <div class="card stat"><div class="num">{{ a.kpi.completed }}</div><div>Виконано за період</div></div>
+  <div class="card stat"><div class="num">{{ a.kpi.on_time_pct }}%</div><div>Вчасно ({{ a.kpi.with_deadline }} із дедлайном)</div></div>
+  <div class="card stat"><div class="num">{{ a.kpi.avg_days }}</div><div>Днів на виконання (в середньому)</div></div>
+  <div class="card stat"><div class="num">{{ a.kpi.open }}</div><div>Відкрито зараз</div></div>
+  <div class="card stat"><div class="num {{ 'late' if a.kpi.overdue }}">{{ a.kpi.overdue }}</div><div>Прострочено</div></div>
+  <div class="card stat"><div class="num {{ 'late' if a.kpi.help }}">{{ a.kpi.help }}</div><div>Потребують допомоги</div></div>
+  <div class="card stat"><div class="num">{{ a.kpi.declines }}</div><div>Відхилень виконавцями</div></div>
+</div>
+<p class="muted">Показники рахуються за головними завданнями (підзавдання входять у навантаження людей).</p>
+
+<section class="card">
+  <h2>Завдання за тижнями</h2>
+  <svg class="chart" viewBox="0 0 640 184" role="img" aria-label="Створено й виконано завдань за тиждень">
+    <line class="axis-line" x1="0" y1="136" x2="640" y2="136"/>
+    {% for b in a.weekly.bars %}
+      <rect class="bar-a" x="{{ b.x_a }}" y="{{ b.y_a }}" width="{{ b.w }}" height="{{ b.h_a }}"><title>{{ a.weekly.labels[b.i] }}: створено {{ a.weekly.created[b.i] }}</title></rect>
+      <rect class="bar-b" x="{{ b.x_b }}" y="{{ b.y_b }}" width="{{ b.w }}" height="{{ b.h_b }}"><title>{{ a.weekly.labels[b.i] }}: виконано {{ a.weekly.done[b.i] }}</title></rect>
+      {% if a.weekly.labels|length <= 13 or loop.index0 % 2 == 0 %}<text class="axis-text" x="{{ b.label_x }}" y="156" text-anchor="middle">{{ a.weekly.labels[b.i] }}</text>{% endif %}
+    {% endfor %}
+  </svg>
+  <p class="muted"><span class="legend a"></span> створено <span class="legend b"></span> виконано (тиждень починається з понеділка)</p>
+</section>
+
+<section class="card">
+  <h2>Статуси завдань</h2>
+  {% for s in a.statuses %}
+  <div class="statusrow"><span>{{ s.label }}</span><progress max="{{ a.status_max }}" value="{{ s.n }}"></progress><strong>{{ s.n }}</strong></div>
+  {% endfor %}
+</section>
+
+{% if a.departments %}
+<h2>Відділи</h2>
+<div class="tablewrap"><table class="log">
+  <thead><tr><th>Відділ</th><th>Відкрито</th><th>Прострочено</th><th>Виконано за період</th><th>Вчасно</th></tr></thead>
+  <tbody>{% for d in a.departments %}
+    <tr><td>{% if d.id %}<a href="/analytics?days={{ days }}&department={{ d.id }}">{{ d.name }}</a>{% else %}{{ d.name }}{% endif %}</td>
+      <td>{{ d.open }}</td><td class="{{ 'late' if d.overdue }}">{{ d.overdue }}</td><td>{{ d.completed }}</td><td>{{ d.on_time_pct }}%</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+{% if project_rows %}
+<h2>Проєкти</h2>
+<div class="tablewrap"><table class="log">
+  <thead><tr><th>Проєкт</th><th>Стан</th><th>Прогрес</th><th>Відкрито</th><th>Прострочено</th><th>Дедлайн</th></tr></thead>
+  <tbody>{% for r in project_rows %}
+    <tr><td><a href="/projects/{{ r.project.id }}">{{ r.project.name }}</a></td>
+      <td><span class="badge {{ r.health_class }}">{{ r.health_label }}</span></td>
+      <td>{{ r.stats.pct }}% ({{ r.stats.done }}/{{ r.stats.total }})</td><td>{{ r.stats.open }}</td>
+      <td class="{{ 'late' if r.stats.overdue }}">{{ r.stats.overdue }}</td>
+      <td>{{ r.project.deadline.strftime('%d.%m.%Y') if r.project.deadline else '—' }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+<h2>Навантаження людей</h2>
+<div class="tablewrap"><table class="log">
+  <thead><tr><th>Учасник</th><th>Відкрито</th><th>Прострочено</th><th>Виконано за період</th><th>Відхилено</th></tr></thead>
+  <tbody>{% for p in a.people %}
+    <tr><td>{{ p.name }}</td><td>{{ p.open }}</td><td class="{{ 'late' if p.overdue }}">{{ p.overdue }}</td><td>{{ p.done }}</td><td>{{ p.declined }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Даних поки немає.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

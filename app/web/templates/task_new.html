@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Нове завдання · OMS{% endblock %}
+{% block content %}
+<p><a href="/tasks">← Завдання</a></p>
+<h1>Нове завдання</h1>
+<form method="post" action="/tasks" class="card stack">
+  {{ m.csrf_field(csrf) }}
+  <label>Назва <input name="title" required maxlength="300" value="{{ form.get('title', '') }}"></label>
+  <label>Опис <textarea name="description" rows="4">{{ form.get('description', '') }}</textarea></label>
+  <div class="two">
+    <label>Дедлайн <input type="datetime-local" name="deadline" value="{{ form.get('deadline', '') }}"></label>
+    <label>Пріоритет
+      <select name="priority">
+        {% for p in priorities %}<option value="{{ p }}" {{ 'selected' if form.get('priority', 'normal') == p }}>{{ priority_label(p) }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="two">
+    {% if actor.is_owner %}
+    <label>Відділ
+      <select name="department_id"><option value="">— без відділу —</option>
+        {% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if form.get('department_id') == d.id|string }}>{{ d.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Куратор (відповідає за кінцевий результат)
+      <select name="curator_id"><option value="">— автор —</option>
+        {% for p in people %}<option value="{{ p.id }}" {{ 'selected' if form.get('curator_id') == p.id|string }}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  {% if projects_list %}
+  <label>Проєкт
+    <select name="project_id"><option value="">— без проєкту —</option>
+      {% for p in projects_list %}<option value="{{ p.id }}" {{ 'selected' if form.get('project_id') == p.id|string }}>{{ p.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <label class="check"><input type="checkbox" name="requires_report" value="1" {{ 'checked' if form.get('requires_report') }}> Вимагати короткий звіт при здачі</label>
+  <fieldset><legend>Виконавці</legend>
+    <p class="muted">Можна не обирати: тоді завдання складатиметься з підзавдань, а куратор підтвердить результат.</p>
+    {% for p in people %}
+    <label class="check"><input type="checkbox" name="assignee_ids" value="{{ p.id }}" {{ 'checked' if p.id|string in form.get('assignee_ids', []) }}> {{ p.name }}{% if p.department %} <span class="muted">· {{ p.department }}</span>{% endif %}</label>
+    {% else %}<p class="muted">Немає кого призначати.</p>{% endfor %}
+  </fieldset>
+  <button class="btn primary" type="submit">Створити</button>
+</form>
+{% endblock %}

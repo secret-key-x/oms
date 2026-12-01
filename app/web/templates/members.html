@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Команда · OMS{% endblock %}
+{% block content %}
+<h1>Команда</h1>
+<form method="get" action="/members" class="search" hx-boost="false">
+  <input type="search" name="q" value="{{ q }}" placeholder="Пошук: прізвище, ім'я, @username, група">
+  <button class="btn" type="submit">Знайти</button>
+</form>
+{% if manage %}
+<details class="card">
+  <summary class="btn primary">Додати учасника</summary>
+  <form method="post" action="/members" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <div class="two">
+      <label>Прізвище <input name="last_name" required maxlength="100"></label>
+      <label>Ім'я <input name="first_name" required maxlength="100"></label>
+    </div>
+    <div class="two">
+      <label>Telegram username <input name="telegram_username" placeholder="@name" autocapitalize="none"></label>
+      <label>Telegram ID (необов'язково) <input name="telegram_id" inputmode="numeric" pattern="[0-9]*" placeholder="123456789"></label>
+    </div>
+    <label>День народження <input name="birth_date" placeholder="ДД.ММ.РРРР"></label>
+    <div class="two">
+      <label>Група <input name="group_name" maxlength="64"></label>
+      <label>Відділ
+        <select name="department_id"><option value="">— без відділу —</option>
+          {% for d in depts %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="muted">Якщо вказати Telegram ID, профіль одразу стане прив'язаним без підтвердження з боку людини. Перевірте ID: сповіщення підуть саме на нього. Без ID сповіщення надходитимуть після прив'язки через бота.</p>
+    <button class="btn primary" type="submit">Додати</button>
+  </form>
+</details>
+{% endif %}
+<p class="muted">Знайдено: {{ total }}</p>
+{% for p in people %}
+<div class="card row">
+  <div>
+    <div class="title">{{ p.last_name }} {{ p.first_name }}</div>
+    <div class="muted">
+      {% if p.telegram_username %}@{{ p.telegram_username }}{% endif %}{% if p.group_name %} · {{ p.group_name }}{% endif %}
+      {% if p.department_name %} · {{ p.department_name }}{% endif %}
+    </div>
+  </div>
+  <div class="actions">{{ m.tg_badge(p) }}</div>
+  {% if manage %}
+  <details class="tgbox">
+    <summary class="btn small">Telegram ID{% if p.telegram_id %}: {{ p.telegram_id }}{% endif %}</summary>
+    <form method="post" action="/members/{{ p.id }}/telegram" class="inline">
+      {{ m.csrf_field(csrf) }}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label>Telegram ID <input name="telegram_id" value="{{ p.telegram_id or '' }}" inputmode="numeric" pattern="[0-9]*"></label>
+      <label>Username <input name="telegram_username" value="{{ p.telegram_username or '' }}" autocapitalize="none"></label>
+      <button class="btn small primary" type="submit">Зберегти</button>
+    </form>
+    <p class="muted">Прив'язка без верифікації. Порожній ID скасовує прив'язку. Порожній username залишає поточний.</p>
+  </details>
+  {% endif %}
+</div>
+{% else %}
+<div class="card muted">Нікого не знайдено.</div>
+{% endfor %}
+{% if pages > 1 %}
+<nav class="pager" aria-label="Сторінки">
+  {% if page > 1 %}<a class="btn small" href="/members?q={{ q|urlencode }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  <span class="muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="/members?q={{ q|urlencode }}&page={{ page + 1 }}">Далі →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

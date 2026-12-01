@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% set t = d.task %}
+{% block title %}{{ t.title }} · OMS{% endblock %}
+{% block content %}
+<p>{% if d.parent %}<a href="/tasks/{{ d.parent.id }}">← {{ d.parent.title }}</a>{% else %}<a href="/tasks">← Завдання</a>{% endif %}</p>
+<div class="row">
+  <h1>{{ t.title }}</h1>
+  <div class="actions">
+    <span class="badge {{ status_class(t.status) }}">{{ status_label(t.status) }}</span>
+    {% if t.priority in ('high', 'critical') %}<span class="badge {{ 'bad' if t.priority == 'critical' else 'warn' }}">{{ priority_label(t.priority) }}</span>{% endif %}
+  </div>
+</div>
+
+<section class="card">
+  <div class="meta">
+    <div><span class="muted">Дедлайн</span><br><span class="{{ 'late' if d.overdue }}">{{ t.deadline|dt(tz) }}{% if d.overdue %} · прострочено{% endif %}</span></div>
+    <div><span class="muted">Автор</span><br>{{ d.author or '—' }}</div>
+    <div><span class="muted">Куратор</span><br>{{ d.curator or 'автор' }}</div>
+    <div><span class="muted">Відділ</span><br>{{ d.department_name or '—' }}</div>
+    <div><span class="muted">Проєкт</span><br>{% if d.project %}<a href="/projects/{{ d.project.id }}">{{ d.project.name }}</a>{% else %}—{% endif %}</div>
+  </div>
+  {% if t.description %}<p class="desc">{{ t.description }}</p>{% endif %}
+  {% if t.requires_report %}<p class="muted">Для здачі потрібен короткий звіт.</p>{% endif %}
+</section>
+
+{% set note_cfg = {
+  'decline': ('Причина відмови', true), 'need_help': ('Що потрібно?', true), 'reject': ('Що доопрацювати?', true),
+  'submit': ('Звіт про виконання', t.requires_report), 'cancel': ("Причина (необов'язково)", false),
+  'resume': ("Коментар (необов'язково)", false)} %}
+{% if d.actions %}
+<section class="card">
+  <h2>Дії</h2>
+  <div class="actions-grid">
+  {% for a in d.actions %}
+    <form method="post" action="/tasks/{{ t.id }}/action" class="stack">
+      {{ m.csrf_field(csrf) }}
+      <input type="hidden" name="action" value="{{ a }}">
+      {% if a in note_cfg %}
+      <label>{{ note_cfg[a][0] }}<textarea name="note" rows="2" maxlength="4000" {{ 'required' if note_cfg[a][1] }}></textarea></label>
+      {% endif %}
+      <button class="btn {{ 'primary' if a in ('accept', 'approve', 'submit', 'start') }} {{ 'danger' if a in ('decline', 'cancel', 'reject') }}" type="submit">{{ action_label(a, d.ctx.is_subtask) }}</button>
+    </form>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Виконавці</h2>
+  {% for a in d.assignees %}
+  <div class="row keyrow">
+    <div>
+      <div class="title">{{ a.name }}</div>
+      {% if a.reason %}<div class="muted">Причина відмови: {{ a.reason }}</div>{% endif %}
+    </div>
+    <div class="actions">
+      <span class="badge {{ {'pending': 'warn', 'accepted': 'ok', 'declined': 'bad'}[a.status] }}">{{ {'pending': 'Очікує відповіді', 'accepted': 'Прийнято', 'declined': 'Відхилено'}[a.status] }}</span>
+      {% if d.can_manage and t.status not in ('done', 'cancelled', 'in_review') %}
+      <form method="post" action="/tasks/{{ t.id }}/assignees/{{ a.user_id }}/remove" data-confirm="Зняти виконавця?">
+        {{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Зняти</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}<p class="muted">Виконавців немає{% if d.children %}: завдання складається з підзавдань{% endif %}.</p>{% endfor %}
+  {% if d.can_manage and t.status not in ('done', 'cancelled') and people %}
+  <form method="post" action="/tasks/{{ t.id }}/assignees" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <label>Призначити
+      <select name="user_id" required><option value="" disabled selected>Оберіть</option>
+        {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Призначити</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if not d.parent and (d.children or d.can_create_sub) %}
+<section>
+  <h2>Підзавдання</h2>
+  {% for it in d.children %}{{ m.task_row(it, tz) }}{% else %}<div class="card muted">Підзавдань ще немає.</div>{% endfor %}
+  {% if d.can_create_sub %}
+  <details class="card">
+    <summary class="btn">Додати підзавдання</summary>
+    <form method="post" action="/tasks" class="stack">
+      {{ m.csrf_field(csrf) }}
+      <input type="hidden" name="parent_task_id" value="{{ t.id }}">
+      <label>Назва <input name="title" required maxlength="300"></label>
+      <label>Опис <textarea name="description" rows="2"></textarea></label>
+      <div class="two">
+        <label>Дедлайн <input type="datetime-local" name="deadline"></label>
+        <label>Виконавець
+          <select name="assignee_ids"><option value="">— поки без виконавця —</option>
+            {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" name="requires_report" value="1"> Вимагати короткий звіт</label>
+      <button class="btn primary" type="submit">Додати</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if d.can_manage and not d.parent and t.status not in ('done', 'cancelled') and (projects_list or d.project) %}
+<details class="card">
+  <summary class="btn">Проєкт завдання</summary>
+  <form method="post" action="/tasks/{{ t.id }}/project" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <label>Проєкт
+      <select name="project_id"><option value="">— без проєкту —</option>
+        {% for p in projects_list %}<option value="{{ p.id }}" {{ 'selected' if d.project and d.project.id == p.id }}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Зберегти</button>
+  </form>
+</details>
+{% endif %}
+
+{% if d.can_manage and t.status not in ('done', 'cancelled') %}
+<details class="card">
+  <summary class="btn">Редагувати</summary>
+  <form method="post" action="/tasks/{{ t.id }}/edit" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="title" required maxlength="300" value="{{ t.title }}"></label>
+    <label>Опис <textarea name="description" rows="4">{{ t.description or '' }}</textarea></label>
+    <div class="two">
+      <label>Дедлайн <input type="datetime-local" name="deadline" value="{{ t.deadline|dtinput(tz) }}"></label>
+      <label>Пріоритет
+        <select name="priority">{% for p in priorities %}<option value="{{ p }}" {{ 'selected' if t.priority == p }}>{{ priority_label(p) }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    {% if not d.parent %}
+    <label>Куратор
+      <select name="curator_id"><option value="">— автор —</option>
+        {% for p in people_all %}<option value="{{ p.id }}" {{ 'selected' if t.curator_id == p.id }}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label class="check"><input type="checkbox" name="requires_report" value="1" {{ 'checked' if t.requires_report }}> Вимагати короткий звіт</label>
+    <button class="btn primary" type="submit">Зберегти</button>
+  </form>
+</details>
+{% endif %}
+
+<section class="card">
+  <h2>Коментарі</h2>
+  {% for c in d.comments %}
+  <div class="comment {{ c.kind }}">
+    <div class="muted">{{ c.who }} · {{ c.at|dt(tz) }}{% if c.kind != 'comment' %} · {{ {'problem': 'проблема', 'report': 'звіт', 'decision': 'рішення'}[c.kind] }}{% endif %}</div>
+    <div class="desc">{{ c.body }}</div>
+  </div>
+  {% else %}<p class="muted">Коментарів ще немає.</p>{% endfor %}
+  <form method="post" action="/tasks/{{ t.id }}/comments" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Новий коментар <textarea name="body" rows="2" maxlength="4000" required></textarea></label>
+    <button class="btn" type="submit">Надіслати</button>
+  </form>
+</section>
+
+<details class="card">
+  <summary class="btn">Історія змін ({{ d.history|length }})</summary>
+  {% for h in d.history %}
+  <div class="histrow"><span class="muted">{{ h.at|dt(tz) }}</span> {{ h.who }}: {{ h.text }}</div>
+  {% endfor %}
+</details>
+{% endblock %}

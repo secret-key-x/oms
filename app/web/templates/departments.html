@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Відділи · OMS{% endblock %}
+{% block content %}
+<h1>Відділи</h1>
+{% if can_create %}
+<details class="card">
+  <summary class="btn primary">Новий відділ</summary>
+  <form method="post" action="/departments" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Назва <input name="name" required maxlength="200"></label>
+    <label>Опис <textarea name="description" rows="3"></textarea></label>
+    <button class="btn primary" type="submit">Створити</button>
+  </form>
+</details>
+{% endif %}
+{% for d, n, first, last in rows %}
+<a class="card row" href="/departments/{{ d.id }}">
+  <div>
+    <div class="title">{{ d.name }}</div>
+    <div class="muted">{% if first %}Голова: {{ first }} {{ last }}{% else %}Голову не призначено{% endif %}</div>
+  </div>
+  <span class="badge">{{ n }} уч.</span>
+</a>
+{% else %}
+<div class="card muted">{% if can_create %}Відділів ще немає. Створіть перший.{% else %}Вас не додано до жодного відділу.{% endif %}</div>
+{% endfor %}
+{% endblock %}

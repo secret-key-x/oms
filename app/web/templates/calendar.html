@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Календар · OMS{% endblock %}
+{% block content %}
+<h1>Календар</h1>
+<div class="tabs" role="navigation" aria-label="Розділ">
+  <a class="{{ 'active' if scope == 'mine' }}" href="/calendar?month={{ cal.year }}-{{ '%02d' % cal.month }}&scope=mine">Мої</a>
+  <a class="{{ 'active' if scope == 'managed' }}" href="/calendar?month={{ cal.year }}-{{ '%02d' % cal.month }}&scope=managed">Під моїм керівництвом</a>
+</div>
+<div class="calnav">
+  <a class="btn small" href="/calendar?month={{ cal.prev }}&scope={{ scope }}" aria-label="Попередній місяць">←</a>
+  <strong>{{ cal.title }}</strong>
+  <a class="btn small" href="/calendar?month={{ cal.next }}&scope={{ scope }}" aria-label="Наступний місяць">→</a>
+  <a class="btn small" href="/calendar?month={{ cal.current }}&scope={{ scope }}">Сьогодні</a>
+</div>
+
+<div class="cal-grid" role="grid" aria-label="{{ cal.title }}">
+  {% for w in cal.weekdays %}<div class="cal-head" role="columnheader">{{ w }}</div>{% endfor %}
+  {% for week in cal.weeks %}{% for day in week %}
+  {% set items = cal.by_day.get(day, []) %}
+  <div class="cal-cell {{ 'out' if day.month != cal.month }} {{ 'today' if day == cal.today }}" role="gridcell">
+    <span class="cal-num">{{ day.day }}</span>
+    {% if day.month == cal.month %}
+      {% for it in items[:3] %}
+        {% if it.kind == 'task' %}
+        <a class="cal-item {{ 'late' if it.overdue }} {{ 'done' if it.status == 'done' }}" href="/tasks/{{ it.id }}" title="{{ it.title }}">{{ it.time }} {{ it.title }}</a>
+        {% else %}<span class="cal-item bday" title="День народження: {{ it.title }}">ДН {{ it.title }}</span>{% endif %}
+      {% endfor %}
+      {% if items|length > 3 %}<span class="muted cal-more">ще {{ items|length - 3 }}</span>{% endif %}
+    {% endif %}
+  </div>
+  {% endfor %}{% endfor %}
+</div>
+
+<div class="cal-agenda">
+  {% for g in cal.agenda %}
+  <section class="card {{ 'today' if g.day == cal.today }}">
+    <h2>{{ g.label }}{% if g.day == cal.today %} <span class="badge accent">сьогодні</span>{% endif %}</h2>
+    {% for it in g.entries %}
+      {% if it.kind == 'task' %}
+      <a class="agenda-item" href="/tasks/{{ it.id }}">
+        <span class="muted">{{ it.time }}</span>
+        <span class="title {{ 'late' if it.overdue }}">{{ it.title }}</span>
+        <span class="badge {{ status_class(it.status) }}">{{ status_label(it.status) }}</span>
+      </a>
+      {% else %}<div class="agenda-item"><span class="badge accent">День народження</span><span class="title">{{ it.title }}</span></div>{% endif %}
+    {% endfor %}
+  </section>
+  {% else %}<div class="card muted">У цьому місяці подій немає.</div>{% endfor %}
+</div>
+{% endblock %}
