@@ -5,12 +5,12 @@ import datetime as dt
 import getpass
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.security import hash_password
-from app.models import Organization, User
+from app.models import Organization, User, WebSession
 from app.modules.api_keys import service as keys
 from app.modules.audit.service import AuditActor
 from app.modules.auth import service as auth
@@ -48,6 +48,27 @@ async def create_key(a) -> None:
     print("Ключ показується один раз. Збережіть його:\n" + full)
 
 
+async def set_password(a) -> None:
+    """Аварійне відновлення: задає новий пароль Голови й завершує всі його сесії."""
+    password = a.password or getpass.getpass("Новий пароль Голови (мін. 12 символів): ")
+    if len(password) < 12:
+        sys.exit("Пароль закороткий.")
+    async with SessionLocal() as s:
+        stmt = (select(User).join(Organization, Organization.id == User.organization_id)
+                .where(User.email == a.email.strip().lower(), User.org_role == "owner", User.is_active.is_(True))
+                .order_by(User.created_at))
+        if a.org:
+            stmt = stmt.where(Organization.slug == a.org)
+        user = (await s.execute(stmt)).scalars().first()
+        if user is None:
+            sys.exit("Голову з такою поштою не знайдено.")
+        user.password_hash = hash_password(password)
+        await s.execute(delete(WebSession).where(WebSession.organization_id == user.organization_id,
+                                                 WebSession.user_id == user.id))
+        await s.commit()
+    print(f"Пароль для {a.email} змінено, усі сесії завершено.")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="python -m app.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -56,6 +77,10 @@ def main() -> None:
         o.add_argument(f"--{arg}", required=True)
     o.add_argument("--password")
     sub.add_parser("gen-secrets-key", help="згенерувати SECRETS_KEY для .env")
+    sp = sub.add_parser("set-password", help="задати новий пароль Голови (якщо забули)")
+    sp.add_argument("--email", required=True)
+    sp.add_argument("--org", help="slug організації, якщо така пошта є в кількох")
+    sp.add_argument("--password")
     sub.add_parser("gen-vapid-keys", help="згенерувати ключі VAPID для Web Push")
     k = sub.add_parser("create-api-key")
     k.add_argument("--org", required=True, help="slug організації")
@@ -71,7 +96,8 @@ def main() -> None:
         from cryptography.fernet import Fernet
         print(Fernet.generate_key().decode())
         return
-    asyncio.run(create_org(a) if a.cmd == "create-org" else create_key(a))
+    handlers = {"create-org": create_org, "create-api-key": create_key, "set-password": set_password}
+    asyncio.run(handlers[a.cmd](a))
 
 
 if __name__ == "__main__":

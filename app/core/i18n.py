@@ -54,6 +54,8 @@ ERRORS = {
     "move_not_allowed": "Таку зміну статусу зараз зробити не можна: бракує прав або не виконано умови.",
     "lead_not_allowed": "Цю людину не можна призначити керівником проєкту.",
     "init_data_invalid": "Не вдалося підтвердити вхід через Telegram.",
+    "password_weak": "Пароль має містити щонайменше 12 символів.",
+    "email_taken": "Ця пошта вже використовується в організації.",
 }
 
 MESSAGES = {
@@ -90,4 +92,8 @@ MESSAGES = {
     "action_cancel": "Завдання скасовано.", "action_reopen": "Завдання відкрито знову.",
     "telegram_saved": "Telegram ID збережено.",
     "telegram_unlinked": "Прив'язку Telegram скасовано.",
+    "department_updated": "Відділ оновлено.",
+    "member_updated": "Дані учасника збережено.",
+    "member_deactivated": "Учасника деактивовано.",
+    "account_saved": "Пошту й пароль збережено.",
 }

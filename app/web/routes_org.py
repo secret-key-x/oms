@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.errors import DomainError
+from app.core.ratelimit import RateLimiter
+from app.modules.auth import service as auth_service
 from app.core.normalize import normalize_username, parse_date
 from app.models import Department, User
 from app.modules.api_keys import service as keys
@@ -262,3 +264,70 @@ async def revoke_api_key(key_id: uuid.UUID, ctx: AuthContext = Depends(current),
     except DomainError as e:
         return redirect("/settings", err=e.code)
     return redirect("/settings", msg="key_revoked")
+
+
+# ---------- дрібні прогалини адміністрування ----------
+_account_limiter = RateLimiter(limit=5, window_seconds=300)  # спроби зміни пароля на людину; для кількох процесів потрібен Redis
+
+
+@router.post("/departments/{dept_id}/edit")
+async def edit_department(dept_id: uuid.UUID, name: str = Form(""), description: str = Form(""),
+                          ctx: AuthContext = Depends(current), session: AsyncSession = Depends(get_session)):
+    _require(policy.can_create_department(ctx.actor))
+    try:
+        await departments.update_department(session, ctx.actor.org_id, dept_id, name, description, audit_actor(ctx))
+        await session.commit()
+    except DomainError as e:
+        await session.rollback()
+        return redirect(f"/departments/{dept_id}", err=e.code)
+    return redirect(f"/departments/{dept_id}", msg="department_updated")
+
+
+@router.post("/members/{user_id}/edit")
+async def edit_member(user_id: uuid.UUID, first_name: str = Form(""), last_name: str = Form(""), group_name: str = Form(""),
+                      birth_date: str = Form(""), next: str = Form("/members"), ctx: AuthContext = Depends(current),
+                      session: AsyncSession = Depends(get_session)):
+    _require(policy.can_manage_members(ctx.actor))
+    target = _safe_next(next)
+    try:
+        try:
+            data = {"first_name": first_name.strip(), "last_name": last_name.strip(),
+                    "group_name": group_name.strip() or None, "birth_date": parse_date(birth_date)}
+        except ValueError:
+            raise DomainError("invalid_input")
+        await members.patch_member(session, ctx.actor.org_id, user_id, data, audit_actor(ctx))
+        await session.commit()
+    except DomainError as e:
+        await session.rollback()
+        return redirect(target, err=e.code)
+    return redirect(target, msg="member_updated")
+
+
+@router.post("/members/{user_id}/deactivate")
+async def deactivate_member(user_id: uuid.UUID, next: str = Form("/members"), ctx: AuthContext = Depends(current),
+                            session: AsyncSession = Depends(get_session)):
+    _require(policy.can_manage_members(ctx.actor))
+    target = _safe_next(next)
+    try:
+        await members.deactivate_member(session, ctx.actor.org_id, user_id, audit_actor(ctx))
+        await session.commit()
+    except DomainError as e:
+        await session.rollback()
+        return redirect(target, err=e.code)
+    return redirect(target, msg="member_deactivated")
+
+
+@router.post("/settings/account")
+async def update_account(current_password: str = Form(""), new_password: str = Form(""), email: str = Form(""),
+                         ctx: AuthContext = Depends(current), session: AsyncSession = Depends(get_session)):
+    _require(ctx.actor.is_owner)
+    try:
+        if not _account_limiter.allow(str(ctx.actor.user_id)):
+            raise DomainError("too_many_requests", 429)
+        await auth_service.update_owner_account(session, ctx.actor.org_id, ctx.actor.user_id, current_password,
+                                                new_password, email, ctx.session_id)
+        await session.commit()
+    except DomainError as e:
+        await session.rollback()
+        return redirect("/settings", err=e.code)
+    return redirect("/settings", msg="account_saved")

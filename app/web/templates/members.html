@@ -57,6 +57,29 @@
     </form>
     <p class="muted">Прив'язка без верифікації. Порожній ID скасовує прив'язку. Порожній username залишає поточний.</p>
   </details>
+  <details class="tgbox">
+    <summary class="btn small">Редагувати</summary>
+    <form method="post" action="/members/{{ p.id }}/edit" class="stack">
+      {{ m.csrf_field(csrf) }}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="two">
+        <label>Прізвище <input name="last_name" required maxlength="100" value="{{ p.last_name }}"></label>
+        <label>Ім'я <input name="first_name" required maxlength="100" value="{{ p.first_name }}"></label>
+      </div>
+      <div class="two">
+        <label>Група <input name="group_name" maxlength="64" value="{{ p.group_name or '' }}"></label>
+        <label>День народження <input name="birth_date" placeholder="ДД.ММ.РРРР" value="{{ p.birth_date.strftime('%d.%m.%Y') if p.birth_date else '' }}"></label>
+      </div>
+      <button class="btn small primary" type="submit">Зберегти</button>
+    </form>
+    {% if p.org_role != 'owner' %}
+    <form method="post" action="/members/{{ p.id }}/deactivate" data-confirm="Деактивувати учасника? Його буде знято з відкритих завдань, а сесії завершено.">
+      {{ m.csrf_field(csrf) }}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <button class="btn small danger" type="submit">Деактивувати</button>
+    </form>
+    {% endif %}
+  </details>
   {% endif %}
 </div>
 {% else %}

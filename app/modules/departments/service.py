@@ -118,3 +118,29 @@ async def set_head(
         await session.flush()  # частковий унікальний індекс: спершу знімаємо старого голову
     target.is_head = True
     audit.record(session, org_id, "department.head_set", "department", dept_id, actor, {"user_id": user_id})
+
+
+async def update_department(
+    session: AsyncSession, org_id: uuid.UUID, dept_id: uuid.UUID, name: str, description: str | None, actor: AuditActor
+) -> Department:
+    d = await get_department(session, org_id, dept_id)
+    name = " ".join((name or "").split())
+    description = (description or "").strip() or None
+    if not name or len(name) > 200 or (description and len(description) > 4000):
+        raise DomainError("invalid_input")
+    clash = (await session.execute(select(Department.id).where(
+        Department.organization_id == org_id, func.lower(Department.name) == name.lower(), Department.id != dept_id
+    ))).first()
+    if clash:
+        raise DomainError("department_exists", 409)
+    changes: dict = {}
+    if d.name != name:
+        changes["name"] = (d.name, name)
+        d.name = name
+    if d.description != description:
+        changes["description"] = (d.description, description)
+        d.description = description
+    if changes:
+        audit.record(session, org_id, "department.updated", "department", d.id, actor, changes)
+        await session.flush()
+    return d

@@ -29,6 +29,15 @@
     </label>
     <button class="btn" type="submit" {{ 'disabled' if not free_users }}>Додати</button>
   </form>
+  <details>
+    <summary class="btn">Редагувати відділ</summary>
+    <form method="post" action="/departments/{{ dept.id }}/edit" class="stack">
+      {{ m.csrf_field(csrf) }}
+      <label>Назва <input name="name" required maxlength="200" value="{{ dept.name }}"></label>
+      <label>Опис <textarea name="description" rows="3" maxlength="4000">{{ dept.description or '' }}</textarea></label>
+      <button class="btn primary" type="submit">Зберегти</button>
+    </form>
+  </details>
   <form method="post" action="/departments/{{ dept.id }}/delete" data-confirm="Видалити відділ?">
     {{ m.csrf_field(csrf) }}
     <button class="btn danger" type="submit">Видалити відділ</button>

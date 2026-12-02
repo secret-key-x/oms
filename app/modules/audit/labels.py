@@ -22,6 +22,7 @@ ACTION_LABELS = {
     "project.reopened": "Проєкт відновлено", "project.archived": "Проєкт архівовано", "project.unarchived": "Проєкт повернуто з архіву",
     "project.deleted": "Проєкт видалено", "project.lead_changed": "Змінено керівника проєкту", "task.project_changed": "Завдання перенесено в інший проєкт",
     "announcement.sent": "Надіслано оголошення", "organization.settings_updated": "Змінено налаштування організації",
+    "department.updated": "Змінено відділ", "user.account_updated": "Змінено пошту чи пароль Голови",
 }
 
 CATEGORIES = {

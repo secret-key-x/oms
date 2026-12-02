@@ -44,6 +44,20 @@
 </section>
 {% endif %}
 
+{% if actor.is_owner %}
+<section class="card">
+  <h2>Пошта й пароль Голови</h2>
+  <form method="post" action="/settings/account" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Поточний пароль <input name="current_password" type="password" autocomplete="current-password" required></label>
+    <label>Нова пошта (залиште порожнім, щоб не змінювати) <input name="email" type="email" autocomplete="username"></label>
+    <label>Новий пароль (мін. 12 символів, порожнє значення не змінює пароль) <input name="new_password" type="password" autocomplete="new-password" minlength="12"></label>
+    <p class="muted">Після зміни пароля всі інші ваші сесії буде завершено.</p>
+    <button class="btn" type="submit">Зберегти</button>
+  </form>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Розділи</h2>
   <div class="actions"><a class="btn" href="/projects">Проєкти</a><a class="btn" href="/departments">Відділи</a><a class="btn" href="/members">Команда</a><a class="btn" href="/notifications">Сповіщення</a>{% if can_keys %}<a class="btn" href="/integrations">Інтеграції</a>{% endif %}{% if actor.is_owner or actor.is_dept_head %}<a class="btn" href="/analytics">Аналітика</a>{% endif %}{% if can_keys %}<a class="btn" href="/audit">Журнал подій</a>{% endif %}</div>

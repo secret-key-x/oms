@@ -136,3 +136,45 @@ async def get_context(session: AsyncSession, token: str) -> AuthContext | None:
 
 async def delete_session(session: AsyncSession, token: str) -> None:
     await session.execute(delete(WebSession).where(WebSession.token_hash == sha256_hex(token)))
+
+
+async def update_owner_account(
+    session: AsyncSession, org_id: uuid.UUID, user_id: uuid.UUID, current_password: str, new_password: str,
+    new_email: str, keep_session_id: uuid.UUID,
+) -> list[str]:
+    """Зміна пошти та/або пароля Голови. Потрібен чинний пароль. Після зміни пароля інші сесії завершуються."""
+    import re
+
+    from app.core.security import hash_password
+    from app.modules.audit import service as audit
+    from app.modules.audit.service import AuditActor
+
+    user = await _active_user(session, org_id, user_id)
+    if user is None or user.org_role != "owner":
+        raise DomainError("forbidden", 403)
+    if not verify_password(user.password_hash, current_password or ""):
+        raise DomainError("credentials_invalid", 401)
+    changed: list[str] = []
+    email = (new_email or "").strip().lower()
+    if email and email != (user.email or ""):
+        if len(email) > 254 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            raise DomainError("invalid_input")
+        clash = (await session.execute(select(User.id).where(
+            User.organization_id == org_id, User.email == email, User.id != user.id))).first()
+        if clash:
+            raise DomainError("email_taken", 409)
+        user.email = email
+        changed.append("email")
+    if new_password:
+        if len(new_password) < 12 or len(new_password) > 256:
+            raise DomainError("password_weak")
+        user.password_hash = hash_password(new_password)
+        changed.append("password")
+    if not changed:
+        raise DomainError("invalid_input")
+    await session.flush()
+    if "password" in changed:
+        await session.execute(delete(WebSession).where(
+            WebSession.organization_id == org_id, WebSession.user_id == user_id, WebSession.id != keep_session_id))
+    audit.record(session, org_id, "user.account_updated", "user", user.id, AuditActor(user_id=user.id), {"fields": changed})
+    return changed
