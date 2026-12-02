@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% import '_meeting_grid.html' as g %}
+{% set mt = d.meeting %}
+{% block title %}{{ mt.title }} · OMS{% endblock %}
+{% block content %}
+<p><a href="/meetings">← Опитування часу</a></p>
+<div class="row">
+  <h1>{{ mt.title }}</h1>
+  <div class="actions">
+    <span class="badge accent">{{ 'Команда' if mt.kind == 'team' else 'Публічне' }}</span>
+    <span class="badge {{ 'ok' if mt.status == 'open' else '' }}">{{ 'Відкрите' if mt.status == 'open' else 'Закрите' }}</span>
+  </div>
+</div>
+<section class="card">
+  {% if mt.description %}<p class="desc">{{ mt.description }}</p>{% endif %}
+  <div class="meta">
+    <div><span class="muted">Автор</span><br>{{ d.author }}</div>
+    <div><span class="muted">Аудиторія</span><br>{{ 'Усі за посиланням' if mt.kind == 'public' else d.audience }}</div>
+    <div><span class="muted">Відповіли</span><br>{{ d.n }}</div>
+    <div><span class="muted">Часовий пояс</span><br>{{ mt.timezone }}</div>
+  </div>
+  {% if d.final_text %}<div class="flash ok" role="status">Обрано час: {{ d.final_text }}</div>{% endif %}
+  {% if d.public_url %}
+  <p>Публічне посилання (відкривається без входу):<code class="key">{{ d.public_url }}</code></p>
+  <p class="muted">Дайте це посилання боту як адресу веб-застосунку (кнопка web_app) або надішліть людям напряму.</p>
+  {% endif %}
+</section>
+
+{% if d.can_respond %}
+<section class="card">
+  <h2>Коли вам зручно</h2>
+  <p class="muted">Клацайте або проведіть мишею по клітинках (на телефоні торкайтеся кожної). Кнопка з датою обирає весь день.{% if d.my_answered %} Ви вже відповідали: можна змінити.{% endif %}</p>
+  <form method="post" action="/meetings/{{ mt.id }}/respond" class="stack" hx-boost="false">
+    {{ m.csrf_field(csrf) }}
+    {{ g.grid(d.v, 'respond') }}
+    <button class="btn primary" type="submit">Зберегти відповідь</button>
+  </form>
+</section>
+{% elif mt.status != 'open' and mt.kind == 'team' %}
+<div class="card muted">Опитування закрите: відповіді більше не приймаються.</div>
+{% endif %}
+
+<section class="card">
+  <h2>Загальний результат</h2>
+  {{ g.results(d.v) }}
+  {% if d.v.see_results and d.v.windows %}
+  <h3>Найкращий час (на 1 годину)</h3>
+  {% for w in d.v.windows %}
+  <div class="row keyrow">
+    <div><span class="title">{{ w.text }}</span> <span class="muted">вільні: {{ w.count }} із {{ d.v.n }}</span></div>
+    {% if d.can_manage and mt.status == 'open' %}
+    <form method="post" action="/meetings/{{ mt.id }}/finalize" data-confirm="Обрати цей час і закрити опитування?">
+      {{ m.csrf_field(csrf) }}<input type="hidden" name="start" value="{{ w.start }}"><input type="hidden" name="length" value="{{ w.length }}">
+      <button class="btn small primary" type="submit">Обрати цей час</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% elif d.v.see_results %}<p class="muted">Поки що немає часу, коли вільна хоч одна людина.</p>{% endif %}
+  {% if d.v.see_results and d.v.names %}<p class="muted">Відповіли: {{ d.v.names|join(', ') }}</p>{% endif %}
+</section>
+
+{% if d.can_manage %}
+<section class="card">
+  <h2>Керування</h2>
+  <div class="actions">
+    <form method="post" action="/meetings/{{ mt.id }}/status">
+      {{ m.csrf_field(csrf) }}<input type="hidden" name="action" value="{{ 'close' if mt.status == 'open' else 'reopen' }}">
+      <button class="btn" type="submit">{{ 'Закрити опитування' if mt.status == 'open' else 'Відкрити знову' }}</button>
+    </form>
+    <form method="post" action="/meetings/{{ mt.id }}/delete" data-confirm="Видалити опитування разом з усіма відповідями?">
+      {{ m.csrf_field(csrf) }}<button class="btn danger" type="submit">Видалити</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -154,3 +154,35 @@ def can_set_project_department(a: Actor, department_id: uuid.UUID | None) -> boo
     if a.is_owner:
         return True
     return a.is_dept_head and a.department_id is not None and department_id == a.department_id
+
+
+# ---------------- опитування часу ----------------
+@dataclass(frozen=True)
+class MeetingAccess:
+    created_by: uuid.UUID
+    kind: str  # team | public
+    department_id: uuid.UUID | None
+
+
+def can_create_meeting(a: Actor) -> bool:
+    return a.is_owner or a.is_dept_head
+
+
+def can_manage_meeting(a: Actor, m: MeetingAccess) -> bool:
+    """Керує: Голова організації, автор і (для командних) голова відділу аудиторії."""
+    if a.is_owner or a.user_id == m.created_by:
+        return True
+    return m.kind == "team" and a.is_dept_head and a.department_id is not None and a.department_id == m.department_id
+
+
+def can_respond_meeting(a: Actor, m: MeetingAccess) -> bool:
+    """Відповідають на командне опитування (зі входом): уся організація або відділ аудиторії; Голова й автор завжди."""
+    if m.kind != "team":
+        return False
+    if m.department_id is None or a.is_owner or a.user_id == m.created_by:
+        return True
+    return a.department_id is not None and a.department_id == m.department_id
+
+
+def can_view_meeting(a: Actor, m: MeetingAccess) -> bool:
+    return can_manage_meeting(a, m) or can_respond_meeting(a, m)

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Опитування часу · OMS{% endblock %}
+{% block content %}
+<div class="row"><h1>Опитування часу</h1>{% if can_create %}<a class="btn primary" href="/meetings/new">Нове опитування</a>{% endif %}</div>
+<p class="muted">Як when2meet: усі позначають, коли їм зручно, а система показує найкращий час. Командні опитування потребують входу, публічні відкриваються за посиланням без входу.</p>
+{% for r in rows %}{% set mt = r.meeting %}
+<a class="card row" href="/meetings/{{ mt.id }}">
+  <div class="grow">
+    <div class="title">{{ mt.title }}</div>
+    <div class="muted">{{ r.range }} · відповіли: {{ r.n }}</div>
+  </div>
+  <div class="actions">
+    <span class="badge accent">{{ 'Команда' if mt.kind == 'team' else 'Публічне' }}</span>
+    <span class="badge {{ 'ok' if mt.status == 'open' else '' }}">{{ 'Відкрите' if mt.status == 'open' else 'Закрите' }}</span>
+  </div>
+</a>
+{% else %}
+<div class="card muted">Опитувань поки що немає.{% if can_create %} Створіть перше.{% endif %}</div>
+{% endfor %}
+{% endblock %}

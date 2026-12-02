@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
-from app.models import Department, DepartmentMembership, Project, Task, User
+from app.models import Department, DepartmentMembership, Meeting, Project, Task, User
 from app.modules.audit import service as audit
 from app.modules.audit.service import AuditActor
 
@@ -78,6 +78,10 @@ async def delete_department(session: AsyncSession, org_id: uuid.UUID, dept_id: u
         Project.organization_id == org_id, Project.department_id == dept_id).limit(1))).first()
     if has_projects:
         raise DomainError("department_has_projects", 409)
+    has_meetings = (await session.execute(select(Meeting.id).where(
+        Meeting.organization_id == org_id, Meeting.department_id == dept_id).limit(1))).first()
+    if has_meetings:
+        raise DomainError("department_has_meetings", 409)
     for m in memberships:  # лишилась лише голова: знімаємо її разом із відділом
         await session.delete(m)
     await session.flush()

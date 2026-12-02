@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m %}
+{% block title %}Нове опитування · OMS{% endblock %}
+{% block content %}
+<p><a href="/meetings">← Опитування часу</a></p>
+<h1>Нове опитування часу</h1>
+<form method="post" action="/meetings" class="card stack">
+  {{ m.csrf_field(csrf) }}
+  <label>Назва <input name="title" required maxlength="200" placeholder="Збори команди" value="{{ form.get('title', '') }}"></label>
+  <label>Опис <textarea name="description" rows="3" maxlength="2000">{{ form.get('description', '') }}</textarea></label>
+  <label>Для кого
+    <select name="kind">
+      <option value="team" {{ 'selected' if form.get('kind', 'team') == 'team' }}>Для команди (потрібен вхід)</option>
+      <option value="public" {{ 'selected' if form.get('kind') == 'public' }}>Для всіх за посиланням (без входу, для веб-застосунку бота)</option>
+    </select>
+  </label>
+  {% if actor.is_owner %}
+  <label>Аудиторія командного опитування
+    <select name="department_id"><option value="">Уся організація</option>
+      {% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if form.get('department_id') == d.id|string }}>Відділ: {{ d.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% else %}<p class="muted">Командне опитування побачать учасники вашого відділу.</p>{% endif %}
+  <div class="two">
+    <label>Дата від <input type="date" name="date_from" required min="{{ today_iso }}" value="{{ form.get('date_from', '') }}"></label>
+    <label>Дата до (порожньо означає один день) <input type="date" name="date_to" min="{{ today_iso }}" value="{{ form.get('date_to', '') }}"></label>
+  </div>
+  <fieldset><legend>Дні тижня</legend>
+    {% for label in weekdays %}<label class="check"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}" {{ 'checked' if not form.get('weekdays') or loop.index0|string in form.get('weekdays') }}> {{ label }}</label>{% endfor %}
+    <p class="muted">Максимум 31 день після відбору.</p>
+  </fieldset>
+  <div class="two">
+    <label>Починати з години <input type="number" name="start_hour" min="0" max="23" value="{{ form.get('start_hour', '9') }}"></label>
+    <label>Закінчувати о (година) <input type="number" name="end_hour" min="1" max="24" value="{{ form.get('end_hour', '21') }}"></label>
+  </div>
+  <label>Крок
+    <select name="step"><option value="60" {{ 'selected' if form.get('step', '60') == '60' }}>1 година</option><option value="30" {{ 'selected' if form.get('step') == '30' }}>30 хвилин</option></select>
+  </label>
+  <label class="check"><input type="checkbox" name="show_results" value="1" {{ 'checked' if not form.get('submitted') or form.get('show_results') }}> Показувати всім загальний результат і імена (як у when2meet)</label>
+  <p class="muted">Час показується за часовим поясом організації.</p>
+  <button class="btn primary" type="submit">Створити</button>
+</form>
+{% endblock %}

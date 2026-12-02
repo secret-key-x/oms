@@ -21,6 +21,8 @@ EVENT_LABELS = {
     "project.lead_assigned": "Призначено керівником проєкту",
     "birthday.today": "День народження",
     "announcement": "Оголошення керівництва",
+    "meeting.created": "Нове опитування часу",
+    "meeting.finalized": "Час зустрічі обрано",
 }
 EVENT_TYPES = tuple(EVENT_LABELS)
 PING = "ping"
@@ -64,6 +66,8 @@ def render_message(event: str, *, title: str = "", actor: str | None = None, not
         "task.curator_assigned": ("Вас призначено куратором", f"Ви куратор завдання «{t}»."),
         "project.lead_assigned": ("Вас призначено керівником проєкту", f"Ви керівник проєкту «{t}»."),
         "task.call_requested": ("Критичне завдання прострочено", f"Критичне завдання «{t}» прострочено. Потрібна негайна реакція."),
+        "meeting.created": ("Нове опитування часу", f"{a} просить позначити, коли вам зручно: «{t}»."),
+        "meeting.finalized": ("Час зустрічі обрано", f"Для «{t}» обрано час: {deadline}." if deadline else f"Для «{t}» обрано час."),
         PING: ("Перевірка зв'язку", "Тестова подія з OMS. Якщо ви це бачите, webhook налаштовано правильно."),
     }
     return msg.get(event, (EVENT_LABELS.get(event, event), t))

@@ -5,6 +5,7 @@ from app.models.notifications import Notification, NotificationSetting, WebhookD
 from app.models.org import OneTimeCode, Organization, TelegramAccount, User
 from app.models.platform import ApiKey, AuditLog, IdempotencyKey, WebSession
 from app.models.projects import Project
+from app.models.meetings import Meeting, MeetingResponse
 from app.models.tasks import Task, TaskAssignment, TaskComment
 
 __all__ = [
@@ -13,4 +14,5 @@ __all__ = [
     "Task", "TaskAssignment", "TaskComment",
     "Notification", "NotificationSetting", "WebhookEndpoint", "WebhookDelivery",
     "InboundEndpoint", "InboundEvent", "PushSubscription", "PushDelivery", "Project",
+    "Meeting", "MeetingResponse",
 ]

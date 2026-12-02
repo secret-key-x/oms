@@ -1,0 +1,40 @@
+{# Сітка опитування. mode='respond' (чекбокси для вибору) або 'heat' (теплова карта підсумку). #}
+{% macro grid(v, mode) %}
+<div class="mgrid-wrap">
+  <table class="mgrid {{ mode }}">
+    <thead>
+      <tr>
+        <th scope="col"><span class="sr">Час</span></th>
+        {% for c in v.cols %}
+        <th scope="col">{% if mode == 'respond' %}<button type="button" class="dayhead" data-toggle-day="{{ c.day }}" title="Обрати або зняти весь день">{{ c.label }}</button>{% else %}{{ c.label }}{% endif %}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in v.rows %}
+      <tr class="{{ 'hourmark' if row.mark }}">
+        <th scope="row" class="tlabel">{% if row.mark %}{{ row.label }}{% else %}<span class="sr">{{ row.label }}</span>{% endif %}</th>
+        {% for c in row.cells %}
+          {% if mode == 'respond' %}
+          <td><label class="slot"><input type="checkbox" name="slot" value="{{ c.i }}" data-day="{{ c.day }}" aria-label="{{ c.label }}" {{ 'checked' if c.mine }}><span></span></label></td>
+          {% else %}
+          <td class="heat l{{ c.level }}" data-i="{{ c.i }}" data-label="{{ c.label }}" tabindex="0" title="{{ c.label }}: {{ c.count }} із {{ v.n }}">{% if c.mine %}<i class="mine"></i>{% endif %}</td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro results(v) %}
+{% if v.see_results %}
+  {{ grid(v, 'heat') }}
+  <p class="muted legend-row">Менше людей <span class="heat l1 swatch"></span><span class="heat l2 swatch"></span><span class="heat l3 swatch"></span><span class="heat l4 swatch"></span> більше людей. Наведіть на клітинку або натисніть її, щоб побачити, хто вільний.</p>
+  <div id="slot-info" class="card muted" aria-live="polite">Оберіть клітинку в таблиці.</div>
+  <script type="application/json" id="slot-data">{{ v.data_json|safe }}</script>
+{% else %}
+  <p class="muted">Автор опитування не показує загальний результат.</p>
+{% endif %}
+{% endmacro %}

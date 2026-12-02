@@ -27,7 +27,7 @@ def _bounds(date_from: dt.date | None, date_to: dt.date | None, tz: str):
 def _entity_link(entity_type: str, entity_id) -> str | None:
     if entity_id is None:
         return None
-    return {"task": f"/tasks/{entity_id}", "department": f"/departments/{entity_id}"}.get(entity_type)
+    return {"task": f"/tasks/{entity_id}", "department": f"/departments/{entity_id}", "meeting": f"/meetings/{entity_id}"}.get(entity_type)
 
 
 async def list_entries(session: AsyncSession, org_id: uuid.UUID, tz: str, *, category: str = "all", actor: str = "",

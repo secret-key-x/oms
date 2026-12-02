@@ -23,6 +23,8 @@ from app.web.routes_push import router as push_router
 from app.web.routes_projects import router as projects_router
 from app.web.routes_pwa import router as pwa_router
 from app.web.routes_org import router as org_router
+from app.web.routes_meetings import router as meetings_router
+from app.web.routes_public_meetings import router as public_meetings_router
 from app.web.routes_tasks import router as tasks_router
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://telegram.org; "
@@ -88,6 +90,8 @@ def create_app() -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(audit_router)
     app.include_router(push_router)
+    app.include_router(meetings_router)
+    app.include_router(public_meetings_router)
     app.include_router(pwa_router)
     return app
 

@@ -19,8 +19,9 @@
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/telegram.js" defer></script>
   <script src="/static/board.js" defer></script>
+  <script src="/static/meetings.js" defer></script>
 </head>
-<body {% if me %}data-authed{% endif %} hx-boost="true" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+<body {% if me %}data-authed{% endif %} {% if public_page %}data-public{% endif %} hx-boost="true" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
 {% if me %}
 <div class="app">
   <aside class="sidebar" aria-label="Головна навігація">
@@ -30,6 +31,7 @@
       <a href="/projects" class="{{ 'active' if path.startswith('/projects') }}">Проєкти</a>
       <a href="/tasks" class="{{ 'active' if path.startswith('/tasks') }}">Завдання</a>
       <a href="/calendar" class="{{ 'active' if path.startswith('/calendar') }}">Календар</a>
+      <a href="/meetings" class="{{ 'active' if path.startswith('/meetings') }}">Опитування часу</a>
       <a href="/notifications" class="{{ 'active' if path.startswith('/notifications') }}">Сповіщення{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>
       {% if actor.is_owner or actor.is_dept_head %}<a href="/announcements" class="{{ 'active' if path.startswith('/announcements') }}">Оголошення</a>{% endif %}
       <a href="/departments" class="{{ 'active' if path.startswith('/departments') }}">Відділи</a>

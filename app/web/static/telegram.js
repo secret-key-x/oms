@@ -39,6 +39,10 @@
     document.addEventListener("htmx:afterSettle", syncBack);
     window.addEventListener("popstate", syncBack);
 
+    if (document.body.hasAttribute("data-public")) {  // публічна сторінка (опитування): без входу в OMS, лише передаємо Telegram далі
+      document.dispatchEvent(new CustomEvent("oms:tg-ready", { detail: tg }));
+      return;
+    }
     if (document.body.hasAttribute("data-authed")) return;
     fetch("/auth/telegram-webapp", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
