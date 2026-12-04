@@ -14,7 +14,7 @@
   {% if mt.status == 'open' %}
   <section class="card">
     <h2>Коли вам зручно</h2>
-    <p class="muted">Клацайте або проведіть мишею по клітинках (на телефоні торкайтеся кожної). Кнопка з датою обирає весь день.{% if d.answered %} Ви вже відповіли як «{{ d.my_name }}», можна змінити.{% endif %}</p>
+    <p class="muted">Клацайте клітинки або проводьте по них. Кнопка з датою обирає весь день.{% if d.answered %} Ви вже відповіли як «{{ d.my_name }}», можна змінити.{% endif %}</p>
     <form method="post" action="/m/{{ mt.token }}/respond" class="stack" hx-boost="false" data-public-form data-tg-url="/m/{{ mt.token }}/tg">
       <input type="hidden" name="tg_init_data" value="">
       <p id="tg-note" class="muted" hidden>Ви відповідаєте як <strong id="tg-name"></strong> (за даними Telegram, вводити ім'я не потрібно).{% if d.v.see_results %} Це ім'я побачать інші учасники.{% endif %}</p>
@@ -31,7 +31,7 @@
     <h2>Загальний результат</h2>
     {{ g.results(d.v) }}
     {% if d.v.see_results and d.v.windows %}
-    <h3>Найкращий час (на 1 годину)</h3>
+    <h3>Найкращий час (вікно: {{ d.v.window_label }})</h3>
     {% for w in d.v.windows %}<div class="histrow"><span class="title">{{ w.text }}</span> <span class="muted">вільні: {{ w.count }} із {{ d.v.n }}</span></div>{% endfor %}
     {% endif %}
     {% if d.v.see_results and d.v.names %}<p class="muted">Відповіли: {{ d.v.names|join(', ') }}</p>{% endif %}

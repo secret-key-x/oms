@@ -31,11 +31,19 @@
   </fieldset>
   <div class="two">
     <label>Починати з години <input type="number" name="start_hour" min="0" max="23" value="{{ form.get('start_hour', '9') }}"></label>
-    <label>Закінчувати о (година) <input type="number" name="end_hour" min="1" max="24" value="{{ form.get('end_hour', '21') }}"></label>
+    <label>Закінчувати о (година, до 24) <input type="number" name="end_hour" min="1" max="24" value="{{ form.get('end_hour', '21') }}"></label>
   </div>
-  <label>Крок
-    <select name="step"><option value="60" {{ 'selected' if form.get('step', '60') == '60' }}>1 година</option><option value="30" {{ 'selected' if form.get('step') == '30' }}>30 хвилин</option></select>
-  </label>
+  <label class="check"><input type="checkbox" name="all_day" value="1" {{ 'checked' if form.get('all_day') }}> Цілодобово (00:00–24:00, години вище ігноруються)</label>
+  <div class="two">
+    <label>Крок (розмір одного проміжку)
+      <select name="step">
+        {% for value, label in steps %}<option value="{{ value }}" {{ 'selected' if form.get('step', '60') == value }}>{{ label }}</option>{% endfor %}
+        <option value="custom" {{ 'selected' if form.get('step') == 'custom' }}>Свій (вкажіть хвилини праворуч)</option>
+      </select>
+    </label>
+    <label>Свій крок, хвилин (від 15 до 1440) <input type="number" name="step_custom" min="15" max="1440" placeholder="наприклад, 45" value="{{ form.get('step_custom', '') }}"></label>
+  </div>
+  <p class="muted">Крок «Весь день» (24 години) робить кожен день одним проміжком: люди просто обирають дні. Діапазон годин має ділитися на крок без залишку, а клітинок може бути не більше 2000.</p>
   <label class="check"><input type="checkbox" name="show_results" value="1" {{ 'checked' if not form.get('submitted') or form.get('show_results') }}> Показувати всім загальний результат і імена (як у when2meet)</label>
   <p class="muted">Час показується за часовим поясом організації.</p>
   <button class="btn primary" type="submit">Створити</button>

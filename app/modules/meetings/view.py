@@ -25,11 +25,12 @@ def build(grid: rules.Grid, responses: list, mine: frozenset, see_results: bool)
             i = d * grid.per_day + r
             cells.append({"i": i, "day": d, "row": r, "count": counts[i], "mine": i in mine,
                           "level": rules.level(counts[i], n) if see_results else 0,
-                          "label": f"{cols[d]['label']} {grid.row_clock(r)}"})
-        rows.append({"row": r, "label": grid.row_clock(r), "mark": (grid.start_minute + r * grid.step) % 60 == 0, "cells": cells})
+                          "label": cols[d]["label"] if grid.whole_day else f"{cols[d]['label']} {grid.row_clock(r)}"})
+        rows.append({"row": r, "label": grid.row_label(r), "mark": (grid.start_minute + r * grid.step) % 60 == 0, "cells": cells})
     windows = []
+    length = rules.window_length(grid.step)
     if see_results and n:
-        for w in rules.best_windows(grid, counts, max(1, 60 // grid.step)):
+        for w in rules.best_windows(grid, counts, length):
             windows.append({**w, "text": rules.describe_window(grid, w["start"], w["length"])})
     slots: dict[str, list[int]] = {}
     if see_results:
@@ -39,4 +40,4 @@ def build(grid: rules.Grid, responses: list, mine: frozenset, see_results: bool)
                     slots.setdefault(str(i), []).append(k)
     data = {"names": [nm for nm, _ in responses] if see_results else [], "slots": slots}
     return {"cols": cols, "rows": rows, "n": n, "see_results": see_results, "windows": windows,
-            "data_json": safe_json(data), "names": data["names"], "counts": counts}
+            "window_label": rules.duration_label(length * grid.step), "whole_day": grid.whole_day, "data_json": safe_json(data), "names": data["names"], "counts": counts}

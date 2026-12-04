@@ -30,7 +30,7 @@ def _int(value: str, default: int | None = None) -> int:
 async def _form_context(session: AsyncSession, ctx: AuthContext) -> dict:
     depts = [r[0] for r in await departments.list_departments(session, ctx.actor.org_id)] if ctx.actor.is_owner else []
     today = dt.datetime.now(ZoneInfo(ctx.tz)).date()
-    return {"depts": depts, "today_iso": today.isoformat(), "weekdays": cu.WEEKDAYS_SHORT_UK}
+    return {"depts": depts, "today_iso": today.isoformat(), "weekdays": cu.WEEKDAYS_SHORT_UK, "steps": rules.STEP_CHOICES}
 
 
 @router.get("/meetings")
@@ -50,8 +50,8 @@ async def new_meeting_page(request: Request, ctx: AuthContext = Depends(current)
 async def create_meeting(
     request: Request, title: str = Form(""), description: str = Form(""), kind: str = Form("team"),
     date_from: str = Form(""), date_to: str = Form(""), weekdays: list[str] = Form(default=[]),
-    start_hour: str = Form("9"), end_hour: str = Form("21"), step: str = Form("60"), department_id: str = Form(""),
-    show_results: str = Form(""), ctx: AuthContext = Depends(current), session: AsyncSession = Depends(get_session),
+    start_hour: str = Form("9"), end_hour: str = Form("21"), step: str = Form("60"), step_custom: str = Form(""),
+    all_day: str = Form(""), department_id: str = Form(""), show_results: str = Form(""), ctx: AuthContext = Depends(current), session: AsyncSession = Depends(get_session),
 ):
     try:
         try:
@@ -63,9 +63,16 @@ async def create_meeting(
             days = rules.expand_range(first, last, {_int(w) for w in weekdays} or set(range(7)))
         except ValueError as e:  # тексти правил уже українською
             raise DomainError("invalid_input", 400, str(e))
+        if step == "custom":
+            if not step_custom.strip():
+                raise DomainError("invalid_input", 400, "Вкажіть свій крок у хвилинах")
+            step_value = _int(step_custom)
+        else:
+            step_value = _int(step)
+        hours = (0, 24) if all_day else (_int(start_hour), _int(end_hour))
         m = await meetings.create_meeting(
             session, ctx.actor.org_id, ctx.actor, ctx.tz, title=title, description=description, kind=kind, dates=days,
-            start_hour=_int(start_hour), end_hour=_int(end_hour), step=_int(step), department_id=parse_uuid(department_id),
+            start_hour=hours[0], end_hour=hours[1], step=step_value, department_id=parse_uuid(department_id),
             show_results=bool(show_results), audit_actor=audit_actor(ctx))
         await session.commit()
     except DomainError as e:
@@ -73,7 +80,7 @@ async def create_meeting(
         if e.status == 403 and not policy.can_create_meeting(ctx.actor):
             raise
         form = {"title": title, "description": description, "kind": kind, "date_from": date_from, "date_to": date_to,
-                "weekdays": weekdays, "start_hour": start_hour, "end_hour": end_hour, "step": step,
+                "weekdays": weekdays, "start_hour": start_hour, "end_hour": end_hour, "step": step, "step_custom": step_custom, "all_day": all_day,
                 "department_id": department_id, "show_results": show_results, "submitted": True}
         return render(request, "meeting_new.html", ctx, status_code=400, form=form, flash_err=e.message,
                       **await _form_context(session, ctx))

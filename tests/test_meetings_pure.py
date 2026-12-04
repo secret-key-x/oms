@@ -203,8 +203,10 @@ def test_public_page_closed_and_hidden_results():
 
 def test_new_form_and_list_pages():
     form = env.get_template("meeting_new.html").render(**BASE, form={}, depts=[types.SimpleNamespace(id=uuid.uuid4(), name="Медіа")],
-                                                        today_iso="2026-12-02", weekdays=["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"])
+                                                        today_iso="2026-12-02", weekdays=["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"], steps=rules.STEP_CHOICES)
     assert 'name="date_from"' in form and form.count('name="weekdays"') == 7 and "Відділ: Медіа" in form and 'value="public"' in form
+    assert 'name="step_custom"' in form and 'name="all_day"' in form and 'value="custom"' in form
+    assert 'value="1440"' in form and "Весь день (24 години)" in form and 'value="15"' in form
     rows = [{"meeting": meeting(), "n": 3, "can_manage": True, "range": "02.12.2026 – 03.12.2026"}]
     page = env.get_template("meetings.html").render(**BASE, rows=rows, can_create=True)
     assert "Збори &lt;b&gt;команди&lt;/b&gt;" in page and "відповіли: 3" in page and "Нове опитування" in page
@@ -215,6 +217,7 @@ def test_static_assets_exist_and_cookie_free_js():
     root = Path(__file__).parent.parent / "app/web/static"
     js = (root / "meetings.js").read_text()
     assert "pointerdown" in js and "innerHTML" not in js  # імена показуються через textContent
+    assert "touchstart" in js and "touchmove" in js and "passive: false" in js  # пальцем можна вести по клітинках
     assert re.search(r"\.mgrid\s*\{", (root / "app.css").read_text())
 
 
@@ -232,3 +235,35 @@ def test_public_form_has_telegram_hooks():
     out = env.get_template("meeting_public.html").render(**public_ctx())
     assert "data-public-form" in out and 'data-tg-url="/m/tok123/tg"' in out and 'name="tg_init_data"' in out
     assert 'id="tg-note"' in out and "hidden" in out.split('id="tg-note"')[1][:40]
+
+
+# ---------------- свій крок і «день одним слотом» ----------------
+def test_validate_schedule_custom_steps_and_limits():
+    assert rules.validate_schedule(9, 21, 60, 3) == (540, 1260, 60)
+    assert rules.validate_schedule(9, 18, 45, 3) == (540, 1080, 45)  # свій крок, що ділить діапазон
+    assert rules.validate_schedule(0, 24, 15, 20) == (0, 1440, 15)
+    assert rules.validate_schedule(5, 6, 1440, 3) == (0, 1440, 1440)  # 24 години: день одним слотом, години ігноруються
+    for args in ((9, 12, 50, 1), (9, 12, 10, 1), (9, 12, 1500, 1), (9, 9, 60, 1), (9, 25, 60, 1), (0, 24, 15, 21), (-1, 5, 60, 1)):
+        with pytest.raises(ValueError):
+            rules.validate_schedule(*args)
+
+
+def test_whole_day_grid_labels_windows_and_view():
+    g = rules.Grid(tuple(TODAY + dt.timedelta(n) for n in range(3)), 0, 1440, 1440)
+    assert (g.per_day, g.total, g.whole_day) == (1, 3, True)
+    assert g.row_label(0) == "Весь день" and rules.describe_window(g, 1, 1) == "Чт, 3 грудня"
+    assert [rules.window_length(s) for s in (15, 30, 45, 60, 120, 1440)] == [4, 2, 2, 1, 1, 1]
+    assert [rules.duration_label(m) for m in (60, 120, 90, 1440)] == ["1 год", "2 год", "90 хв", "весь день"]
+    v = view.build(g, [("А", frozenset({0, 1})), ("Б", frozenset({1}))], frozenset({0}), True)
+    assert v["whole_day"] is True and v["window_label"] == "весь день" and v["rows"][0]["label"] == "Весь день"
+    assert v["rows"][0]["cells"][1]["label"] == "Чт 03.12" and v["windows"][0]["text"] == "Чт, 3 грудня"
+    assert rules.valid_window(g, 2, 1) and not rules.valid_window(g, 2, 2)
+
+
+def test_pages_for_whole_day_and_draw_toggle():
+    g = rules.Grid((TODAY, TODAY + dt.timedelta(1)), 0, 1440, 1440)
+    v = view.build(g, [("Іван", frozenset({0}))], frozenset(), True)
+    out = env.get_template("meeting_detail.html").render(**BASE, d=detail(v=v))
+    assert "data-draw-toggle" in out and "Проведіть по днях" in out and "вікно: весь день" in out and out.count('name="slot"') == 2
+    hourly = env.get_template("meeting_detail.html").render(**BASE, d=detail())
+    assert "Проведіть по клітинках" in hourly and "вікно: 1 год" in hourly

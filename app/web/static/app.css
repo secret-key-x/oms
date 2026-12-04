@@ -275,3 +275,12 @@ table.log td.muted { white-space: normal; min-width: 140px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; border: 1px solid var(--border); }
 .legend-row { margin: 0 0 8px; }
 @media (max-width: 640px) { .slot, .mgrid td { height: 32px; } }
+
+.mgrid, .mgrid * { -webkit-touch-callout: none; }
+.draw-help { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.drawtoggle { display: none; }
+@media (pointer: coarse) { .drawtoggle { display: inline-flex; } }
+.drawtoggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.mgrid-wrap.draw, .mgrid-wrap.draw * { touch-action: none; }
+.mgrid-wrap.draw { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.painting { overscroll-behavior: contain; }

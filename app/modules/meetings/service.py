@@ -90,11 +90,13 @@ async def create_meeting(
     description = (description or "").strip() or None
     if not title or len(title) > 200 or (description and len(description) > 2000) or kind not in ("team", "public"):
         raise DomainError("invalid_input")
-    if not (0 <= start_hour <= 23 and 1 <= end_hour <= 24 and end_hour > start_hour) or step not in rules.STEPS:
-        raise DomainError("invalid_input", 400, "Некоректний діапазон годин або крок")
     today = utcnow().astimezone(ZoneInfo(tz)).date()
     try:
         days = rules.parse_dates(dates, today)
+    except ValueError as e:
+        raise DomainError("invalid_input", 400, str(e))
+    try:
+        start_min, end_min, step = rules.validate_schedule(start_hour, end_hour, step, len(days))
     except ValueError as e:
         raise DomainError("invalid_input", 400, str(e))
     if kind == "public":
@@ -111,7 +113,7 @@ async def create_meeting(
             Department.organization_id == org_id, Department.id == department_id))).first():
         raise DomainError("department_not_found", 404)
     m = Meeting(organization_id=org_id, created_by=actor.user_id, kind=kind, title=title, description=description, dates=days,
-                start_minute=start_hour * 60, end_minute=end_hour * 60, step_minutes=step, timezone=tz,
+                start_minute=start_min, end_minute=end_min, step_minutes=step, timezone=tz,
                 department_id=department_id, token=secrets.token_urlsafe(16) if kind == "public" else None,
                 show_results=show_results, status="open")
     session.add(m)

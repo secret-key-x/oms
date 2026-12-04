@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from app.modules.dashboard import calendar_utils as cu
 
 MAX_DATES = 31
-STEPS = (30, 60)
+MIN_STEP = 15  # хвилин
+MAX_STEP = 1440  # 24 години: кожен день одним слотом (вибір днів)
+MAX_PER_DAY = 96
+STEP_CHOICES = (("15", "15 хвилин"), ("30", "30 хвилин"), ("60", "1 година"), ("120", "2 години"), ("180", "3 години"),
+                ("240", "4 години"), ("360", "6 годин"), ("720", "12 годин"), ("1440", "Весь день (24 години): вибір днів"))
+MAX_SLOTS = 2000  # усього клітинок у сітці
 MAX_RESPONSES = 200
 MAX_NAME = 60
 _CTRL = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")  # керівні й bidi-символи (підміна імен)
@@ -52,6 +57,36 @@ def parse_dates(raw, today: dt.date) -> list[dt.date]:
     return days
 
 
+def validate_schedule(start_hour: int, end_hour: int, step: int, n_days: int) -> tuple[int, int, int]:
+    """Перевіряє години й крок (будь-який від 15 хвилин до 24 годин). Крок 24 години означає «день одним слотом»."""
+    if step == MAX_STEP:
+        start_hour, end_hour = 0, 24
+    if not (0 <= start_hour <= 23 and 1 <= end_hour <= 24 and end_hour > start_hour):
+        raise ValueError("Некоректний діапазон годин")
+    if not MIN_STEP <= step <= MAX_STEP:
+        raise ValueError("Крок має бути від 15 хвилин до 24 годин")
+    span = (end_hour - start_hour) * 60
+    if span % step:
+        raise ValueError("Діапазон годин має ділитися на крок без залишку (наприклад, 9:00–21:00 при кроці 45 хв не вийде)")
+    per_day = span // step
+    if per_day > MAX_PER_DAY:
+        raise ValueError("Забагато проміжків за день: збільште крок")
+    if per_day * n_days > MAX_SLOTS:
+        raise ValueError(f"Забагато клітинок (максимум {MAX_SLOTS}): зменште кількість днів чи діапазон годин або збільште крок")
+    return start_hour * 60, end_hour * 60, step
+
+
+def window_length(step: int) -> int:
+    """Скільки слотів у «найкращому вікні»: приблизно година (для великого кроку один слот)."""
+    return max(1, math.ceil(60 / step))
+
+
+def duration_label(minutes: int) -> str:
+    if minutes >= 1440:
+        return "весь день"
+    return f"{minutes // 60} год" if minutes % 60 == 0 else f"{minutes} хв"
+
+
 def clock(minutes: int) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
@@ -75,6 +110,13 @@ class Grid:
 
     def row_clock(self, row: int) -> str:
         return clock(self.start_minute + row * self.step)
+
+    @property
+    def whole_day(self) -> bool:
+        return self.step >= 1440
+
+    def row_label(self, row: int) -> str:
+        return "Весь день" if self.whole_day else self.row_clock(row)
 
 
 def validate_selection(grid: Grid, raw) -> list[int]:
@@ -136,6 +178,8 @@ def valid_window(grid: Grid, start: int, length: int) -> bool:
 
 def describe_window(grid: Grid, start: int, length: int) -> str:
     day, row = divmod(start, grid.per_day)
+    if grid.whole_day:
+        return cu.format_day(grid.dates[day])
     begin = grid.start_minute + row * grid.step
     return f"{cu.format_day(grid.dates[day])}, {clock(begin)}–{clock(begin + length * grid.step)}"
 

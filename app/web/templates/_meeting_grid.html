@@ -1,5 +1,11 @@
 {# Сітка опитування. mode='respond' (чекбокси для вибору) або 'heat' (теплова карта підсумку). #}
 {% macro grid(v, mode) %}
+{% if mode == 'respond' %}
+<div class="draw-help">
+  <button type="button" class="btn small drawtoggle" data-draw-toggle aria-pressed="false">Малювати пальцем</button>
+  <span class="muted">{% if v.whole_day %}Проведіть по днях{% else %}Проведіть по клітинках{% endif %} мишею, а на телефоні затримайте палець на клітинці й ведіть. Або натисніть «Малювати пальцем»: тоді достатньо просто вести пальцем (прокрутка таблиці вимкнеться).</span>
+</div>
+{% endif %}
 <div class="mgrid-wrap">
   <table class="mgrid {{ mode }}">
     <thead>

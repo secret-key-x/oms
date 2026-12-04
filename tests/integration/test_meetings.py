@@ -98,7 +98,8 @@ async def test_creation_validation(client, seed, db):
     ho = await seed.web_headers(await seed.user(org, role="owner"))
     base = {"title": "х", "date_from": future(3), "start_hour": "9", "end_hour": "12", "step": "60"}
     cases = [({"date_from": future(-5)}, "минулому"), ({"date_to": future(1)}, "раніше"), ({"date_from": "not-a-date"}, "коректні дати"),
-             ({"end_hour": "9"}, "діапазон"), ({"step": "45"}, "діапазон"), ({"kind": "other"}, "Перевірте"), ({"title": " "}, "Перевірте"),
+             ({"end_hour": "9"}, "діапазон"), ({"step": "50"}, "ділитися"),
+             ({"step": "custom"}, "свій крок"), ({"step": "custom", "step_custom": "10"}, "від 15 хвилин"), ({"kind": "other"}, "Перевірте"), ({"title": " "}, "Перевірте"),
              ({"start_hour": "abc"}, "Перевірте"), ({"date_from": future(1), "date_to": future(2), "weekdays": []}, None)]
     for patch, text in cases[:-1]:
         r = await client.post("/meetings", data={**base, **patch}, headers=ho)
@@ -312,3 +313,35 @@ async def test_public_telegram_data_is_ignored_unless_signature_is_valid(client,
         assert none.status_code == 303
     assert sorted((await db.execute(select(MeetingResponse.name_key))).scalars()) == ["n:звичайний гість", "n:інший"]
     assert (await anon().post("/m/unknown/tg", json={"init_data": "x"})).status_code == 404
+
+
+# ---------------- свій крок, цілодобово, день одним слотом ----------------
+async def test_custom_step_all_day_and_whole_day_mode(client, seed, db):
+    org = await seed.org()
+    ho = await seed.web_headers(await seed.user(org, role="owner"))
+    await make_meeting(client, ho, title="Свій крок", end_hour="18", step="custom", step_custom="45")
+    await make_meeting(client, ho, title="Цілодобово", all_day="1", start_hour="9", end_hour="10", step="60")
+    got = {m.title: (m.start_minute, m.end_minute, m.step_minutes) for m in (await db.execute(select(Meeting))).scalars()}
+    assert got["Свій крок"] == (540, 1080, 45) and got["Цілодобово"] == (0, 1440, 60)
+
+    mid = await make_meeting(client, ho, title="Вибір днів", kind="public", step="1440", start_hour="10", end_hour="11")
+    assert (await db.execute(select(Meeting.start_minute, Meeting.end_minute, Meeting.step_minutes).where(Meeting.id == mid))).one() == (0, 1440, 1440)
+    token = (await db.execute(select(Meeting.token).where(Meeting.id == mid))).scalar_one()
+    async with anon() as c:
+        page = await c.get(f"/m/{token}")
+        assert "Проведіть по днях" in page.text and page.text.count('name="slot"') == 2  # два дні, по одній клітинці
+        assert "Весь день" in page.text and "data-draw-toggle" in page.text
+        assert (await c.post(f"/m/{token}/respond", data={"name": "Іра", "slot": ["0", "1"]})).status_code == 303
+        assert (await c.post(f"/m/{token}/respond", data={"name": "Оля", "slot": ["2"]})).status_code == 400  # за межами сітки
+        assert "вікно: весь день" in (await c.get(f"/m/{token}")).text
+    assert "err=slots_invalid" in (await client.post(f"/meetings/{mid}/finalize", data={"start": "1", "length": "2"}, headers=ho)).headers["location"]
+    assert "msg=meeting_finalized" in (await client.post(f"/meetings/{mid}/finalize", data={"start": "1", "length": "1"}, headers=ho)).headers["location"]
+
+
+async def test_grid_size_is_limited(client, seed, db):
+    org = await seed.org()
+    ho = await seed.web_headers(await seed.user(org, role="owner"))
+    r = await client.post("/meetings", data={"title": "Завелика", "date_from": future(1), "date_to": future(31), "all_day": "1", "step": "15"}, headers=ho)
+    assert r.status_code == 400 and "Забагато клітинок" in r.text
+    ok = await client.post("/meetings", data={"title": "Нормальна", "date_from": future(1), "date_to": future(31), "all_day": "1", "step": "60"}, headers=ho)
+    assert ok.status_code == 303
