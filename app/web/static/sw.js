@@ -1,7 +1,7 @@
 // Service worker OMS. Сторінки з персональними даними НІКОЛИ не кешуються: лише статика та сторінка «Немає з'єднання».
-const VERSION = "oms-v6";
+const VERSION = "oms-v7";
 const STATIC_CACHE = `${VERSION}-static`;
-const PRECACHE = ["/offline", "/static/app.css", "/static/app.js", "/static/icons/icon-192.png"];
+const PRECACHE = ["/offline", "/static/app.css", "/static/app.js", "/static/ux.js", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

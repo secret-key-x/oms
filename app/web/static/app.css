@@ -284,3 +284,56 @@ table.log td.muted { white-space: normal; min-width: 140px; }
 .mgrid-wrap.draw, .mgrid-wrap.draw * { touch-action: none; }
 .mgrid-wrap.draw { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.painting { overscroll-behavior: contain; }
+
+/* --- UX: плавні переходи, індикатор завантаження, відгук на натискання --- */
+html { -webkit-tap-highlight-color: transparent; }  /* прибирає сіре виділення при дотику на телефоні */
+a, button, label, summary, input, select, textarea, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.btn, .tabbar a, .tabs a, .sidebar nav a, summary, button.link, .dayhead { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* власний відгук на натискання: легке «втискання» і колір бренду замість сірого */
+.btn, .tabbar a, .tabs a, .sidebar nav a, a.card, .notif { transition: transform .14s ease, background-color .14s ease, border-color .14s ease, filter .14s ease; }
+.btn:active { transform: scale(.97); background: var(--accent-soft); border-color: var(--accent); }
+.btn.primary:active { background: var(--accent); border-color: transparent; filter: brightness(.9); }
+.btn.danger:active { background: var(--bad-soft); border-color: transparent; }
+.btn:disabled:active { transform: none; background: var(--surface); border-color: var(--border); }
+.tabbar a:active { transform: scale(.93); background: var(--accent-soft); }
+.tabs a:active { transform: scale(.96); background: var(--accent-soft); }
+.sidebar nav a:active { background: var(--accent-soft); }
+a.card:active, .notif:active { transform: scale(.985); border-color: var(--accent); }
+
+/* плавна поява вмісту сторінки (кожен блок трохи піднімається; кнопка «+» не рухається) */
+@keyframes oms-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.main > :not(.fab), .center > * { animation: oms-rise .28s cubic-bezier(.2, .7, .2, 1) backwards; }
+.main > :nth-child(2) { animation-delay: 30ms; }
+.main > :nth-child(3) { animation-delay: 60ms; }
+.main > :nth-child(4) { animation-delay: 90ms; }
+.main > :nth-child(5) { animation-delay: 120ms; }
+.main > :nth-child(6) { animation-delay: 150ms; }
+.main > :nth-child(n+7) { animation-delay: 180ms; }
+
+/* плавний перехід між сторінками (View Transitions: Chrome, Edge, Safari 18+); меню лишається на місці */
+@view-transition { navigation: auto; }
+.sidebar { view-transition-name: oms-sidebar; }
+.topbar { view-transition-name: oms-topbar; }
+.tabbar { view-transition-name: oms-tabbar; }
+@keyframes oms-fade-in { from { opacity: 0; } to { opacity: 1; } }
+::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: oms-fade-in .16s ease-out both; mix-blend-mode: normal; }
+
+/* індикатор завантаження зверху й стан «завантажується» */
+.topprogress { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; height: 3px; z-index: 100; pointer-events: none;
+  background: var(--accent); box-shadow: 0 0 8px var(--accent); transform-origin: 0 50%; transform: scaleX(0); opacity: 0;
+  transition: transform .35s ease-out, opacity .25s ease; }
+body.is-loading .main { opacity: .6; transition: opacity .2s ease; }
+@keyframes oms-spin { to { transform: rotate(360deg); } }
+.btn.is-busy { pointer-events: none; opacity: .85; }
+.btn.is-busy::after { content: ""; width: 14px; height: 14px; margin-left: 8px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: oms-spin .7s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .main > *, .center > * { animation: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .btn, .tabbar a, .tabs a, .sidebar nav a, a.card, .notif, .topprogress, body.is-loading .main { transition: none; }
+  .btn:active, .tabbar a:active, .tabs a:active, a.card:active, .notif:active { transform: none; }
+  .btn.is-busy::after { animation: none; }
+}
