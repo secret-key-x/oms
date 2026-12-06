@@ -1,0 +1,28 @@
+{% import '_macros.html' as m %}
+{% if att and (att.files or att.can_add) %}
+<section class="card">
+  <h2>Файли ({{ att.files|length }})</h2>
+  {% for f in att.files %}
+  <div class="row keyrow">
+    <div class="grow">
+      <div class="title"><a href="/attachments/{{ f.id }}" hx-boost="false" data-no-progress>{{ f.name }}</a></div>
+      <div class="muted">{{ f.size_text }} · {{ f.who }} · {{ f.at|dt(tz) }}</div>
+      {% if f.is_image %}<a href="/attachments/{{ f.id }}" hx-boost="false" data-no-progress><img class="thumb" src="/attachments/{{ f.id }}" loading="lazy" alt="{{ f.name }}"></a>{% endif %}
+    </div>
+    {% if f.can_delete %}
+    <form method="post" action="/attachments/{{ f.id }}/delete" data-confirm="Видалити файл «{{ f.name }}»?">
+      {{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}<p class="muted">Файлів ще немає.</p>{% endfor %}
+  {% if att.can_add %}
+  <form method="post" action="/tasks/{{ d.task.id }}/attachments" enctype="multipart/form-data" class="stack" hx-boost="false">
+    {{ m.csrf_field(csrf) }}
+    <label>Додати файли <input type="file" name="files" required multiple accept="{{ att.accept }}"></label>
+    <p class="muted">До {{ att.max_text }} кожен, до 5 за раз, не більше {{ att.limit }} на завдання. Дозволено: зображення (png, jpg, gif, webp), pdf, документи Office і LibreOffice, rtf, txt, csv, md, zip.</p>
+    <button class="btn" type="submit">Завантажити</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}

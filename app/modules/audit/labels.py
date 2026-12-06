@@ -21,6 +21,7 @@ ACTION_LABELS = {
     "project.created": "Створено проєкт", "project.updated": "Змінено проєкт", "project.completed": "Проєкт завершено",
     "project.reopened": "Проєкт відновлено", "project.archived": "Проєкт архівовано", "project.unarchived": "Проєкт повернуто з архіву",
     "project.deleted": "Проєкт видалено", "project.lead_changed": "Змінено керівника проєкту", "task.project_changed": "Завдання перенесено в інший проєкт",
+    "task.attachment_added": "Додано файл до завдання", "task.attachment_removed": "Видалено файл із завдання",
     "meeting.created": "Створено опитування часу", "meeting.closed": "Опитування часу закрито",
     "meeting.reopened": "Опитування часу відкрито знову", "meeting.finalized": "Обрано час за опитуванням",
     "meeting.deleted": "Опитування часу видалено",

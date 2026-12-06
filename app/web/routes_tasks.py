@@ -11,6 +11,7 @@ from app.modules.departments import service as departments
 from app.modules.permissions import policy
 from app.modules.projects import service as projects_service
 from app.modules.tasks import service as tasks
+from app.modules.attachments import service as attachments_service
 from app.web.deps import audit_actor, csrf_protect, current, parse_uuid, redirect, render
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
@@ -88,6 +89,7 @@ async def task_detail(task_id: uuid.UUID, request: Request, ctx: AuthContext = D
     active = {a["user_id"] for a in d["assignees"] if a["status"] != "declined"}
     extra["people_all"] = extra["people"]
     extra["people"] = [p for p in extra["people"] if p["id"] not in active]
+    extra["att"] = await attachments_service.for_detail(session, ctx.actor.org_id, ctx.actor, d)
     return render(request, "task_detail.html", ctx, d=d, **extra)
 
 

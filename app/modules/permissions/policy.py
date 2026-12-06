@@ -186,3 +186,8 @@ def can_respond_meeting(a: Actor, m: MeetingAccess) -> bool:
 
 def can_view_meeting(a: Actor, m: MeetingAccess) -> bool:
     return can_manage_meeting(a, m) or can_respond_meeting(a, m)
+
+
+def can_attach_to_task(a: Actor, t: TaskAccess) -> bool:
+    """Додавати файли до завдання можуть ті, хто ним керує, і його виконавці (бачити файли можуть усі, хто бачить завдання)."""
+    return can_manage_task(a, t) or a.user_id in t.assignee_ids

@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_subject: str = "mailto:admin@example.com"
     page_size: int = 25
+    attachments_dir: str = "/data/attachments"  # каталог вкладень (Docker-том), поза web-root
+    attachment_max_bytes: int = 10_485_760  # ліміт одного файлу
+    attachment_max_per_task: int = 20
 
 
 @lru_cache

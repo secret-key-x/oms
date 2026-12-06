@@ -16,6 +16,7 @@ services:
     depends_on:
       db: {condition: service_healthy}
     ports: ["8000:8000"]
+    volumes: [files:/data/attachments]
   worker:
     build: .
     env_file: .env
@@ -26,3 +27,4 @@ services:
     restart: unless-stopped
 volumes:
   pgdata:
+  files:

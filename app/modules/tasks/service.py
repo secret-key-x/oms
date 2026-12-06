@@ -510,6 +510,7 @@ _ACTION_TEXT = {
     "task.start": "розпочато", "task.need_help": "потрібна допомога", "task.resume": "продовжено роботу",
     "task.submit": "здано на перевірку", "task.approve": "результат підтверджено",
     "task.reject": "повернуто на доопрацювання", "task.cancel": "скасовано", "task.reopen": "відкрито знову",
+    "task.attachment_added": "додано файл", "task.attachment_removed": "видалено файл",
 }
 _FIELD_TEXT = {"title": "назву", "description": "опис", "priority": "пріоритет", "deadline": "дедлайн",
                "curator_id": "куратора", "requires_report": "вимогу звіту"}
