@@ -1,13 +1,15 @@
-// Плавність інтерфейсу: тонкий індикатор завантаження, миттєвий відгук на натискання, захист від подвійного надсилання.
+// Інтерфейс без «лагів»: індикатор лише для справді довгого завантаження, миттєва підсвітка меню, захист від подвійного надсилання.
 // Працює і з HTMX (плавна навігація), і без нього (звичайні переходи сторінок).
 (function () {
   if (window.__omsUx) return;
   window.__omsUx = true;
 
-  var SHOW_AFTER_MS = 90;   // швидкі переходи не мають мигати індикатором
+  var SHOW_AFTER_MS = 400;  // нормальні переходи (до 0,4 с) не показують нічого: жодного мигання й «лагів»
+  var BUSY_VISUAL_MS = 500; // кнопка показує спінер, лише якщо відповідь справді затримується
   var FAILSAFE_MS = 8000;   // індикатор не може зависнути (наприклад, коли посилання завантажує файл)
   var BUSY_MS = 6000;
   var DOWNLOAD_RE = /\.(csv|pdf|zip|xlsx?|docx?)(\?|#|$)/i;
+  var busyTimers = new WeakMap();
   var bar = null, active = false, pct = 0, showTimer = null, trickle = null, failsafe = null, hideTimer = null;
 
   function ensureBar() {
@@ -33,7 +35,6 @@
     showTimer = setTimeout(function () {
       b.style.opacity = "1";
       setPct(0.15);
-      if (document.body) document.body.classList.add("is-loading");
       trickle = setInterval(function () { setPct(pct + (0.92 - pct) * 0.1); }, 220);  // повільно «повзе», але не доходить до кінця
     }, SHOW_AFTER_MS);
     failsafe = setTimeout(done, FAILSAFE_MS);
@@ -45,17 +46,19 @@
     clearTimeout(showTimer);
     clearTimeout(failsafe);
     clearInterval(trickle);
-    if (document.body) document.body.classList.remove("is-loading");
     if (!bar || bar.style.opacity !== "1") return;  // завантаження було коротким: індикатор так і не показували
     setPct(1);
     hideTimer = setTimeout(function () { bar.style.opacity = "0"; }, 200);
   }
 
-  // кнопка надсилання показує, що запит пішов, і не приймає повторних натискань
+  // спінер на кнопці лише після BUSY_VISUAL_MS очікування (миттєві дії виглядають миттєвими)
   function markBusy(el, on, submitter) {
     if (!el || el.tagName !== "FORM") return;
     var btn = submitter || el.querySelector('button[type="submit"], button:not([type])');
-    if (btn && btn.classList) btn.classList[on ? "add" : "remove"]("is-busy");
+    clearTimeout(busyTimers.get(el));
+    if (!btn || !btn.classList) return;
+    if (on) busyTimers.set(el, setTimeout(function () { btn.classList.add("is-busy"); }, BUSY_VISUAL_MS));
+    else btn.classList.remove("is-busy");
   }
   function clearBusy() {
     Array.prototype.forEach.call(document.querySelectorAll('form[data-busy="1"]'), function (f) {

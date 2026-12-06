@@ -77,24 +77,30 @@ const home = nav.add(new El("a", { href: "/" }, "active")), tasks = nav.add(new 
 const link = (href, extra = {}) => { const a = body.add(new El("a", { href, ...extra })); a.href = "https://oms.test" + href; return a; };
 const click = (a, extra = {}) => fire("click", { target: a, button: 0, ...extra });
 
-// 1. швидкий htmx-перехід (відповідь до 90 мс): індикатор так і не з'являється
+// 1. нормальні переходи (відповідь до 0,4 с): не показується нічого, жодного мигання чи затемнення
 fire("htmx:beforeRequest", { detail: { elt: body } });
 clock.advance(50);
 fire("htmx:afterSettle");
 clock.advance(1000);
-assert.ok(!shown() && !body.classList.contains("is-loading"), "швидкий перехід не мигає");
-
-// 2. повільний перехід: смуга з'являється, повзе, на завершенні доходить до кінця й зникає
+assert.ok(!shown(), "швидкий перехід не мигає");
 fire("htmx:beforeRequest", { detail: { elt: body } });
-clock.advance(100);
-assert.ok(shown() && body.classList.contains("is-loading"), "після 90 мс смуга показана");
+clock.advance(350);
+assert.ok(!shown(), "навіть 350 мс (типова затримка з Європи) індикатор не показує");
+fire("htmx:afterSettle");
+clock.advance(500);
+assert.ok(!shown());
+
+// 2. справді повільний перехід: після 0,4 с з'являється тонка смуга (екран не затемнюється), на завершенні доходить до кінця й зникає
+fire("htmx:beforeRequest", { detail: { elt: body } });
+clock.advance(450);
+assert.ok(shown(), "після 0,4 с смуга показана");
+assert.ok(!body.classList.contains("is-loading"), "екран не затемнюється");
 const early = bar().style.transform;
 clock.advance(1500);
 const later = parseFloat(bar().style.transform.slice(7)), first = parseFloat(early.slice(7));
 assert.ok(later > first && later < 0.95, "смуга повзе, але не доходить до кінця сама");
 fire("htmx:afterSettle");
 assert.strictEqual(bar().style.transform, "scaleX(1)");
-assert.ok(!body.classList.contains("is-loading"));
 clock.advance(250);
 assert.strictEqual(bar().style.opacity, "0", "після завершення смуга зникає");
 
@@ -102,8 +108,8 @@ assert.strictEqual(bar().style.opacity, "0", "після завершення с
 fire("htmx:beforeRequest", { detail: { elt: body } });
 clock.advance(200);
 fire("htmx:afterRequest", { detail: { elt: body, successful: false } });
-assert.ok(!body.classList.contains("is-loading"), "помилка знімає стан завантаження");
-clock.advance(300);
+clock.advance(450);
+assert.ok(!shown(), "після помилки індикатор не з'являється пізніше");
 
 // 4. звичайне посилання: миттєва підсвітка пункту меню й індикатор; boost (defaultPrevented) індикатор не запускає сам
 const prevented = click(tasks, { defaultPrevented: true });
@@ -111,37 +117,41 @@ assert.ok(tasks.classList.contains("active") && !home.classList.contains("active
 clock.advance(200);
 assert.ok(!shown(), "для boost індикатор запускає htmx:beforeRequest, а не клік");
 click(link("/projects"));
-clock.advance(100);
-assert.ok(shown(), "звичайний перехід показує індикатор");
+clock.advance(450);
+assert.ok(shown(), "звичайний довгий перехід показує індикатор");
 fire("pageshow");
-assert.ok(!body.classList.contains("is-loading"), "повернення «Назад» знімає індикатор");
 clock.advance(300);
+assert.strictEqual(bar().style.opacity, "0", "повернення «Назад» знімає індикатор");
 
 // 5. винятки: завантаження файлів, інший сайт, нова вкладка, модифікатори, якір, download
 for (const a of [link("/analytics/export.csv?days=30"), { ...link("/x"), href: "https://other.example/x" }, link("/x", { target: "_blank" }),
                  link("/x", { download: "" }), link("/x", { "data-no-progress": "" })]) {
-  click(a); clock.advance(200);
+  click(a); clock.advance(450);
   assert.ok(!shown(), "індикатор не запускається: " + a.href);
 }
-click(link("/x"), { ctrlKey: true }); clock.advance(200);
+click(link("/x"), { ctrlKey: true }); clock.advance(450);
 assert.ok(!shown(), "Ctrl+клік відкриває вкладку: індикатора немає");
-click(link("/tasks#top")); clock.advance(200);
+click(link("/tasks#top")); clock.advance(450);
 assert.ok(!shown(), "якір на тій самій сторінці");
 
 // 6. страховка: якщо сторінка так і не змінилась, індикатор не зависає
 click(link("/slow"));
 clock.advance(8100);
-assert.ok(!body.classList.contains("is-loading"), "через 8 с індикатор знімається сам");
 clock.advance(400);
 assert.strictEqual(bar().style.opacity, "0");
 
-// 7. форма: кнопка зайнята, повторне надсилання блокується, потім знімається
+// 7. форма: повторне надсилання блокується одразу, а спінер на кнопці з'являється лише після 0,5 с очікування
 const form = body.add(new El("form")), btn = form.add(new El("button", { type: "submit" }, "btn"));
 const first1 = fire("submit", { target: form, submitter: btn });
-assert.ok(!first1.defaultPrevented && btn.classList.contains("is-busy") && form.dataset.busy === "1");
+assert.ok(!first1.defaultPrevented && form.dataset.busy === "1");
+assert.ok(!btn.classList.contains("is-busy"), "миттєва дія не міняє вигляд кнопки");
+clock.advance(300);
+assert.ok(!btn.classList.contains("is-busy"));
+clock.advance(300);
+assert.ok(btn.classList.contains("is-busy"), "після 0,5 с кнопка показує очікування");
 const second = fire("submit", { target: form, submitter: btn });
 assert.ok(second.defaultPrevented, "повторне натискання блокується");
-clock.advance(6100);
+clock.advance(5500);
 assert.ok(!btn.classList.contains("is-busy") && form.dataset.busy === "0", "через 6 с форма знову доступна");
 const afterBack = fire("submit", { target: form, submitter: btn });
 assert.ok(!afterBack.defaultPrevented);
@@ -153,8 +163,14 @@ const form2 = body.add(new El("form")), btn2 = form2.add(new El("button", { type
 fire("submit", { target: form2, submitter: btn2, defaultPrevented: true });
 assert.ok(!btn2.classList.contains("is-busy") && form2.dataset.busy === undefined, "скасована форма не стає «зайнятою»");
 fire("htmx:beforeRequest", { detail: { elt: form2 } });
-assert.ok(btn2.classList.contains("is-busy"), "boost-форма показує зайнятість через події HTMX");
+assert.ok(!btn2.classList.contains("is-busy"), "швидка boost-дія нічого не показує");
+clock.advance(600);
+assert.ok(btn2.classList.contains("is-busy"), "довга boost-дія показує зайнятість через події HTMX");
 fire("htmx:afterRequest", { detail: { elt: form2, successful: true } });
 assert.ok(!btn2.classList.contains("is-busy"));
+fire("htmx:beforeRequest", { detail: { elt: form2 } });
+fire("htmx:afterRequest", { detail: { elt: form2, successful: true } });
+clock.advance(1000);
+assert.ok(!btn2.classList.contains("is-busy"), "відповідь до 0,5 с: спінер так і не з'являється");
 fire("htmx:afterSettle");
 console.log("ux.js: усі перевірки пройшли");
