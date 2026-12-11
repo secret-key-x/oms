@@ -1,5 +1,5 @@
 // Service worker OMS. Сторінки з персональними даними НІКОЛИ не кешуються: лише статика та сторінка «Немає з'єднання».
-const VERSION = "oms-v8";
+const VERSION = "oms-v9";
 const STATIC_CACHE = `${VERSION}-static`;
 const PRECACHE = ["/offline", "/static/app.css", "/static/app.js", "/static/ux.js", "/static/icons/icon-192.png"];
 

@@ -4,7 +4,7 @@
 {% set info = b.info %}
 {% block title %}{{ p.name }} · OMS{% endblock %}
 {% block content %}
-<p><a href="/projects">← Проєкти</a></p>
+<p><a href="/projects" data-back>← Проєкти</a></p>
 <div class="row">
   <h1><span class="dot pc-{{ p.color }}"></span> {{ p.name }}</h1>
   <span class="badge {{ info.health_class }}">{{ info.health_label }}</span>

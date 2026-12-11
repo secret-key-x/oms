@@ -2,7 +2,7 @@
 {% import '_macros.html' as m %}
 {% block title %}Нове опитування · OMS{% endblock %}
 {% block content %}
-<p><a href="/meetings">← Опитування часу</a></p>
+<p><a href="/meetings" data-back>← Опитування часу</a></p>
 <h1>Нове опитування часу</h1>
 <form method="post" action="/meetings" class="card stack">
   {{ m.csrf_field(csrf) }}

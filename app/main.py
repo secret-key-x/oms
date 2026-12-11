@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from app.core.db import engine
 from app.core.errors import DomainError
 from app.modules.integration_api.router import router as integration_router
+from app.web import nav as navigation
 from app.web.deps import NeedLogin, render
 from app.web.routes_auth import router as auth_router
 from app.web.routes_analytics import router as analytics_router
@@ -43,6 +44,9 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         resp = await call_next(request)
+        replace = navigation.replace_url(request.headers, request.url.path, request.url.query)
+        if replace:  # дія на сторінці не додає в історію браузера ще один запис про ту саму сторінку
+            resp.headers["HX-Replace-Url"] = replace
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         if not request.url.path.startswith("/api/"):

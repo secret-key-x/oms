@@ -17,7 +17,7 @@
   </div>
   {% else %}<p class="muted">Файлів ще немає.</p>{% endfor %}
   {% if att.can_add %}
-  <form method="post" action="/tasks/{{ d.task.id }}/attachments" enctype="multipart/form-data" class="stack" hx-boost="false">
+  <form method="post" action="/tasks/{{ d.task.id }}/attachments" enctype="multipart/form-data" class="stack">
     {{ m.csrf_field(csrf) }}
     <label>Додати файли <input type="file" name="files" required multiple accept="{{ att.accept }}"></label>
     <p class="muted">До {{ att.max_text }} кожен, до 5 за раз, не більше {{ att.limit }} на завдання. Дозволено: зображення (png, jpg, gif, webp), pdf, документи Office і LibreOffice, rtf, txt, csv, md, zip.</p>

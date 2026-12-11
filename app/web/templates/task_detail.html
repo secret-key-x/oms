@@ -3,7 +3,7 @@
 {% set t = d.task %}
 {% block title %}{{ t.title }} · OMS{% endblock %}
 {% block content %}
-<p>{% if d.parent %}<a href="/tasks/{{ d.parent.id }}">← {{ d.parent.title }}</a>{% else %}<a href="/tasks">← Завдання</a>{% endif %}</p>
+<p>{% if d.parent %}<a href="/tasks/{{ d.parent.id }}">← {{ d.parent.title }}</a>{% else %}<a href="/tasks" data-back>← Завдання</a>{% endif %}</p>
 <div class="row">
   <h1>{{ t.title }}</h1>
   <div class="actions">

@@ -2,7 +2,7 @@
 {% import '_macros.html' as m %}
 {% block title %}{{ dept.name }} · OMS{% endblock %}
 {% block content %}
-<p><a href="/departments">← Відділи</a></p>
+<p><a href="/departments" data-back>← Відділи</a></p>
 <h1>{{ dept.name }}</h1>
 {% if dept.description %}<p class="muted">{{ dept.description }}</p>{% endif %}
 
