@@ -191,3 +191,10 @@ def can_view_meeting(a: Actor, m: MeetingAccess) -> bool:
 def can_attach_to_task(a: Actor, t: TaskAccess) -> bool:
     """Додавати файли до завдання можуть ті, хто ним керує, і його виконавці (бачити файли можуть усі, хто бачить завдання)."""
     return can_manage_task(a, t) or a.user_id in t.assignee_ids
+
+
+# >>> delegate-feature:policy
+def can_delegate_task(a: Actor) -> bool:
+    """Передавати завдання відділу може Голова організації (голова відділу й так керує завданнями свого відділу)."""
+    return a.is_owner
+# <<< delegate-feature:policy

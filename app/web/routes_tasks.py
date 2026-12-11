@@ -54,18 +54,19 @@ async def create_task(
     request: Request, title: str = Form(""), description: str = Form(""), deadline: str = Form(""),
     priority: str = Form("normal"), department_id: str = Form(""), curator_id: str = Form(""),
     requires_report: str = Form(""), assignee_ids: list[str] = Form(default=[]), parent_task_id: str = Form(""),
-    project_id: str = Form(""),
+    project_id: str = Form(""), delegate_department_id: str = Form(""),
     ctx: AuthContext = Depends(current), session: AsyncSession = Depends(get_session),
 ):
     parent = None
     try:
         parent = parse_uuid(parent_task_id)
+        delegate_to = parse_uuid(delegate_department_id) if ctx.actor.is_owner else None  # лише Голова передає відділу
         task = await tasks.create_task(
             session, ctx.actor.org_id, ctx.actor, ctx.tz, title=title, description=description,
             deadline=tasks.parse_local_deadline(deadline, ctx.tz), priority=priority,
-            department_id=parse_uuid(department_id), curator_id=parse_uuid(curator_id),
+            department_id=delegate_to or parse_uuid(department_id), curator_id=parse_uuid(curator_id),
             requires_report=bool(requires_report), assignee_ids=_uuids(assignee_ids), parent_task_id=parent,
-            audit_actor=audit_actor(ctx), project_id=parse_uuid(project_id))
+            audit_actor=audit_actor(ctx), project_id=parse_uuid(project_id), delegate=bool(delegate_to))
         await session.commit()
     except DomainError as e:
         await session.rollback()
@@ -75,7 +76,7 @@ async def create_task(
             raise
         form = {"title": title, "description": description, "deadline": deadline, "priority": priority,
                 "department_id": department_id, "curator_id": curator_id, "requires_report": bool(requires_report),
-                "assignee_ids": assignee_ids, "project_id": project_id}
+                "assignee_ids": assignee_ids, "project_id": project_id, "delegate_department_id": delegate_department_id}
         return render(request, "task_new.html", ctx, status_code=400, form=form, flash_err=e.message,
                       **await _form_context(session, ctx))
     return redirect(f"/tasks/{task.id}", msg="subtask_created" if parent else "task_created")
@@ -180,3 +181,22 @@ async def task_set_project(task_id: uuid.UUID, project_id: str = Form(""), ctx: 
             raise
         return redirect(url, err=e.code)
     return redirect(url, msg="task_project_changed")
+
+
+# >>> delegate-feature:route
+@router.post("/tasks/{task_id}/delegate")
+async def task_delegate(task_id: uuid.UUID, department_id: str = Form(...), ctx: AuthContext = Depends(current),
+                        session: AsyncSession = Depends(get_session)):
+    """Голова організації передає завдання відділу: голова відділу отримує сповіщення."""
+    url = f"/tasks/{task_id}"
+    try:
+        await tasks.delegate_to_department(session, ctx.actor.org_id, ctx.actor, task_id, parse_uuid(department_id),
+                                           audit_actor(ctx))
+        await session.commit()
+    except DomainError as e:
+        await session.rollback()
+        if (e.status == 404 and e.code == "not_found") or e.code == "forbidden":
+            raise
+        return redirect(url, err=e.code)
+    return redirect(url, msg="task_delegated")
+# <<< delegate-feature:route

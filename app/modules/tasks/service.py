@@ -170,11 +170,22 @@ async def _assign(session, org_id, actor: Actor, task: Task, user_id: uuid.UUID,
     await notif.emit_task_event(session, org_id, "task.assigned", task, recipients={user_id}, actor_id=actor.user_id)
 
 
+# >>> delegate-feature:helper
+async def _notify_department_head(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task: Task) -> None:
+    """Сповіщає голову відділу завдання. Без голови передавати нікому, тому це помилка, а не мовчазна втрата."""
+    people = await notif.task_people(session, org_id, task)
+    if people.dept_head is None:
+        raise DomainError("department_no_head", 409)
+    await notif.emit_task_event(session, org_id, "task.department_assigned", task,
+                                recipients={people.dept_head}, actor_id=actor.user_id)
+
+
+# <<< delegate-feature:helper
 async def create_task(
     session: AsyncSession, org_id: uuid.UUID, actor: Actor, tz: str, *, title: str, description: str | None,
     deadline: dt.datetime | None, priority: str, department_id: uuid.UUID | None, curator_id: uuid.UUID | None,
     requires_report: bool, assignee_ids: list[uuid.UUID], parent_task_id: uuid.UUID | None, audit_actor: AuditActor,
-    project_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None, delegate: bool = False,
 ) -> Task:
     if not policy.can_create_task(actor):
         raise DomainError("forbidden", 403)
@@ -229,6 +240,8 @@ async def create_task(
                  {"title": title, "parent_task_id": parent_task_id, "priority": priority, "deadline": deadline})
     for uid in dict.fromkeys(assignee_ids):
         await _assign(session, org_id, actor, task, uid, audit_actor)
+    if delegate and department_id and not parent_task_id and not assignee_ids:
+        await _notify_department_head(session, org_id, actor, task)  # передано відділу: голова призначить виконавця
     return task
 
 
@@ -322,6 +335,35 @@ async def set_task_project(session: AsyncSession, org_id: uuid.UUID, actor: Acto
     return task
 
 
+# >>> delegate-feature:delegate
+async def delegate_to_department(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task_id: uuid.UUID,
+                                 department_id: uuid.UUID, audit_actor: AuditActor) -> Task:
+    """Голова організації передає головне завдання відділу. Голова відділу отримує сповіщення й призначає виконавця."""
+    if not policy.can_delegate_task(actor):
+        raise DomainError("forbidden", 403)
+    task = await _load_task(session, org_id, task_id, for_update=True)
+    snap = await _snapshot(session, org_id, task)
+    _require_view(actor, snap)
+    if task.parent_task_id is not None:
+        raise DomainError("invalid_input", 400, "Підзавдання належить відділу головного завдання")
+    if task.status in rules.FINAL:
+        raise DomainError("task_closed", 409)
+    if not (await session.execute(select(Department.id).where(
+            Department.organization_id == org_id, Department.id == department_id))).first():
+        raise DomainError("department_not_found", 404)
+    old = task.department_id
+    if old == department_id:
+        return task
+    task.department_id, task.updated_at = department_id, utcnow()
+    await session.execute(update(Task).where(Task.organization_id == org_id, Task.parent_task_id == task.id)
+                          .values(department_id=department_id))  # підзавдання слідують за головним
+    await session.flush()
+    audit.record(session, org_id, "task.delegated", "task", task.id, audit_actor, {"from": old, "to": department_id})
+    await _notify_department_head(session, org_id, actor, task)
+    return task
+
+
+# <<< delegate-feature:delegate
 async def add_assignee(session, org_id, actor: Actor, task_id, user_id, audit_actor) -> None:
     task = await _load_task(session, org_id, task_id, for_update=True)
     snap = await _snapshot(session, org_id, task)
@@ -511,6 +553,9 @@ _ACTION_TEXT = {
     "task.submit": "здано на перевірку", "task.approve": "результат підтверджено",
     "task.reject": "повернуто на доопрацювання", "task.cancel": "скасовано", "task.reopen": "відкрито знову",
     "task.attachment_added": "додано файл", "task.attachment_removed": "видалено файл",
+# >>> delegate-feature:history
+    "task.delegated": "передано відділу",
+# <<< delegate-feature:history
 }
 _FIELD_TEXT = {"title": "назву", "description": "опис", "priority": "пріоритет", "deadline": "дедлайн",
                "curator_id": "куратора", "requires_report": "вимогу звіту"}

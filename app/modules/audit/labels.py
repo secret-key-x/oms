@@ -27,6 +27,9 @@ ACTION_LABELS = {
     "meeting.deleted": "Опитування часу видалено",
     "announcement.sent": "Надіслано оголошення", "organization.settings_updated": "Змінено налаштування організації",
     "department.updated": "Змінено відділ", "user.account_updated": "Змінено пошту чи пароль Голови",
+# >>> delegate-feature:label
+    "task.delegated": "Завдання передано відділу",
+# <<< delegate-feature:label
 }
 
 CATEGORIES = {

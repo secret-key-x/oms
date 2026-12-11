@@ -120,6 +120,23 @@
 </details>
 {% endif %}
 
+{# >>> delegate-feature:button #}
+{% if d.can_manage and actor.is_owner and not d.parent and t.status not in ('done', 'cancelled') and depts %}
+<details class="card">
+  <summary class="btn">Передати відділу</summary>
+  <form method="post" action="/tasks/{{ t.id }}/delegate" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <label>Відділ
+      <select name="department_id" required>
+        {% for dp in depts %}<option value="{{ dp.id }}" {{ 'selected' if t.department_id == dp.id }}>{{ dp.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Передати</button>
+  </form>
+  <p class="muted">Голова відділу отримає сповіщення й призначить виконавця.</p>
+</details>
+{% endif %}
+{# <<< delegate-feature:button #}
 {% if d.can_manage and t.status not in ('done', 'cancelled') %}
 <details class="card">
   <summary class="btn">Редагувати</summary>
