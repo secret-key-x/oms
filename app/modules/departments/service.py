@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
@@ -71,7 +71,7 @@ async def delete_department(session: AsyncSession, org_id: uuid.UUID, dept_id: u
     if any(not m.is_head for m in memberships):
         raise DomainError("department_not_empty", 409)
     has_tasks = (await session.execute(select(Task.id).where(
-        Task.organization_id == org_id, Task.department_id == dept_id).limit(1))).first()
+        Task.organization_id == org_id, or_(Task.department_id == dept_id, Task.delegated_department_id == dept_id)).limit(1))).first()
     if has_tasks:
         raise DomainError("department_has_tasks", 409)
     has_projects = (await session.execute(select(Project.id).where(

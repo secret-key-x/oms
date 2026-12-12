@@ -71,9 +71,9 @@ ERRORS = {
     "init_data_invalid": "Не вдалося підтвердити вхід через Telegram.",
     "password_weak": "Пароль має містити щонайменше 12 символів.",
     "email_taken": "Ця пошта вже використовується в організації.",
-# >>> delegate-feature:error
+# >>> dept-assignee:error
     "department_no_head": "У цього відділу немає голови. Спочатку призначте голову відділу.",
-# <<< delegate-feature:error
+# <<< dept-assignee:error
 }
 
 MESSAGES = {
@@ -118,7 +118,8 @@ MESSAGES = {
     "member_updated": "Дані учасника збережено.",
     "member_deactivated": "Учасника деактивовано.",
     "account_saved": "Пошту й пароль збережено.",
-# >>> delegate-feature:message
-    "task_delegated": "Завдання передано відділу, голову сповіщено.",
-# <<< delegate-feature:message
+# >>> dept-assignee:message
+    "task_delegated": "Відділ призначено, голову відділу сповіщено.",
+    "task_delegation_removed": "Відділ знято із завдання.",
+# <<< dept-assignee:message
 }

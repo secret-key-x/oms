@@ -76,6 +76,8 @@ class TaskAccess:
     assignee_ids: frozenset = frozenset()
     child_assignee_ids: frozenset = frozenset()
     parent: "TaskAccess | None" = None
+    delegated_department_id: uuid.UUID | None = None  # відділ, якому доручено призначити виконавця
+    child_delegated_department_ids: frozenset = frozenset()  # відділи, яким доручено підзавдання цього завдання
 
 
 def can_manage_task(a: Actor, t: TaskAccess) -> bool:
@@ -89,7 +91,10 @@ def can_manage_task(a: Actor, t: TaskAccess) -> bool:
         dept = dept or t.parent.department_id
     if a.user_id in ids:
         return True
-    return a.is_dept_head and a.department_id is not None and a.department_id == dept
+    if not (a.is_dept_head and a.department_id is not None):
+        return False
+    delegated = {t.delegated_department_id} | ({t.parent.delegated_department_id} if t.parent is not None else set())
+    return a.department_id == dept or a.department_id in delegated  # голова відділу, якому доручено завдання, ним керує
 
 
 def can_confirm_task(a: Actor, t: TaskAccess) -> bool:
@@ -105,6 +110,8 @@ def can_view_task(a: Actor, t: TaskAccess) -> bool:
         return True
     if a.user_id in t.assignee_ids or a.user_id in t.child_assignee_ids:
         return True
+    if a.is_dept_head and a.department_id is not None and a.department_id in t.child_delegated_department_ids:
+        return True  # підзавдання доручено його відділу: головне завдання бачить для контексту
     return t.parent is not None and a.user_id in t.parent.assignee_ids
 
 
@@ -193,8 +200,8 @@ def can_attach_to_task(a: Actor, t: TaskAccess) -> bool:
     return can_manage_task(a, t) or a.user_id in t.assignee_ids
 
 
-# >>> delegate-feature:policy
+# >>> dept-assignee:policy
 def can_delegate_task(a: Actor) -> bool:
-    """Передавати завдання відділу може Голова організації (голова відділу й так керує завданнями свого відділу)."""
+    """Обирати відділ виконавцем може Голова організації (голова відділу призначає людей зі свого відділу й так)."""
     return a.is_owner
-# <<< delegate-feature:policy
+# <<< dept-assignee:policy

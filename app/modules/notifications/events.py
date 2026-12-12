@@ -23,9 +23,9 @@ EVENT_LABELS = {
     "announcement": "Оголошення керівництва",
     "meeting.created": "Нове опитування часу",
     "meeting.finalized": "Час зустрічі обрано",
-# >>> delegate-feature:label
-    "task.department_assigned": "Завдання передано відділу",
-# <<< delegate-feature:label
+# >>> dept-assignee:label
+    "task.department_assigned": "Завдання доручено відділу",
+# <<< dept-assignee:label
 }
 EVENT_TYPES = tuple(EVENT_LABELS)
 PING = "ping"
@@ -71,10 +71,10 @@ def render_message(event: str, *, title: str = "", actor: str | None = None, not
         "task.call_requested": ("Критичне завдання прострочено", f"Критичне завдання «{t}» прострочено. Потрібна негайна реакція."),
         "meeting.created": ("Нове опитування часу", f"{a} просить позначити, коли вам зручно: «{t}»."),
         "meeting.finalized": ("Час зустрічі обрано", f"Для «{t}» обрано час: {deadline}." if deadline else f"Для «{t}» обрано час."),
-# >>> delegate-feature:message
+# >>> dept-assignee:message
         "task.department_assigned": ("Завдання для вашого відділу",
-            f"Вашому відділу передано завдання «{t}»." + (f" Дедлайн: {deadline}." if deadline else "") + " Призначте виконавця."),
-# <<< delegate-feature:message
+            f"Вашому відділу доручено завдання «{t}»." + (f" Дедлайн: {deadline}." if deadline else "") + " Призначте виконавця зі свого відділу."),
+# <<< dept-assignee:message
         PING: ("Перевірка зв'язку", "Тестова подія з OMS. Якщо ви це бачите, webhook налаштовано правильно."),
     }
     return msg.get(event, (EVENT_LABELS.get(event, event), t))

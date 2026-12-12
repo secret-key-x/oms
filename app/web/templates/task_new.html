@@ -43,15 +43,15 @@
     {% for p in people %}
     <label class="check"><input type="checkbox" name="assignee_ids" value="{{ p.id }}" {{ 'checked' if p.id|string in form.get('assignee_ids', []) }}> {{ p.name }}{% if p.department %} <span class="muted">· {{ p.department }}</span>{% endif %}</label>
     {% else %}<p class="muted">Немає кого призначати.</p>{% endfor %}
-{# >>> delegate-feature:form #}
+{# >>> dept-assignee:form #}
     {% if actor.is_owner %}
-    <label>Або передати відділу (голова відділу отримає сповіщення й сам призначить виконавця)
-      <select name="delegate_department_id"><option value="">— не передавати —</option>
-        {% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if form.get('delegate_department_id') == d.id|string }}>{{ d.name }}</option>{% endfor %}
+    <label>Або оберіть відділ (голова відділу отримає сповіщення й сам призначить людину)
+      <select name="delegate_department_id"><option value="">— без відділу —</option>
+        {% for d in depts %}<option value="{{ d.id }}" {{ 'selected' if form.get('delegate_department_id') == d.id|string }}>Відділ: {{ d.name }}</option>{% endfor %}
       </select>
     </label>
     {% endif %}
-{# <<< delegate-feature:form #}
+{# <<< dept-assignee:form #}
   </fieldset>
   <button class="btn primary" type="submit">Створити</button>
 </form>

@@ -21,6 +21,15 @@ STATUSES = ("open", "overdue", "closed", "all")
 
 def _uuids(values: list[str]) -> list[uuid.UUID]:
     return [parse_uuid(v) for v in values if v]
+# >>> dept-assignee:helper
+
+
+def _split_dept(values: list[str], extra: str = "") -> tuple[list[str], list[str]]:
+    """У списку «виконавців» відділ має вигляд dept:<id>. Повертає (люди, відділи)."""
+    people = [v for v in values if v and not v.startswith("dept:")]
+    depts = [v[5:] for v in values if v.startswith("dept:")] + ([extra] if extra else [])
+    return people, depts
+# <<< dept-assignee:helper
 
 
 @router.get("/tasks")
@@ -60,13 +69,16 @@ async def create_task(
     parent = None
     try:
         parent = parse_uuid(parent_task_id)
-        delegate_to = parse_uuid(delegate_department_id) if ctx.actor.is_owner else None  # лише Голова передає відділу
+        user_values, dept_values = _split_dept(assignee_ids, delegate_department_id)
+        if len(set(dept_values)) > 1:
+            raise DomainError("invalid_input", 400, "Завдання можна доручити лише одному відділу")
         task = await tasks.create_task(
             session, ctx.actor.org_id, ctx.actor, ctx.tz, title=title, description=description,
             deadline=tasks.parse_local_deadline(deadline, ctx.tz), priority=priority,
-            department_id=delegate_to or parse_uuid(department_id), curator_id=parse_uuid(curator_id),
-            requires_report=bool(requires_report), assignee_ids=_uuids(assignee_ids), parent_task_id=parent,
-            audit_actor=audit_actor(ctx), project_id=parse_uuid(project_id), delegate=bool(delegate_to))
+            department_id=parse_uuid(department_id), curator_id=parse_uuid(curator_id),
+            requires_report=bool(requires_report), assignee_ids=_uuids(user_values), parent_task_id=parent,
+            audit_actor=audit_actor(ctx), project_id=parse_uuid(project_id),
+            delegate_department_id=parse_uuid(dept_values[0]) if dept_values else None)
         await session.commit()
     except DomainError as e:
         await session.rollback()
@@ -132,13 +144,19 @@ async def task_add_assignee(task_id: uuid.UUID, user_id: str = Form(...), ctx: A
                             session: AsyncSession = Depends(get_session)):
     url = f"/tasks/{task_id}"
     try:
-        await tasks.add_assignee(session, ctx.actor.org_id, ctx.actor, task_id, parse_uuid(user_id), audit_actor(ctx))
+        msg = "assignee_added"
+        if user_id.startswith("dept:"):  # у списку виконавців обрано відділ
+            await tasks.delegate_to_department(session, ctx.actor.org_id, ctx.actor, task_id, parse_uuid(user_id[5:]),
+                                               audit_actor(ctx))
+            msg = "task_delegated"
+        else:
+            await tasks.add_assignee(session, ctx.actor.org_id, ctx.actor, task_id, parse_uuid(user_id), audit_actor(ctx))
         await session.commit()
     except DomainError as e:
         if e.status == 404 and e.code == "not_found":
             raise
         return redirect(url, err=e.code)
-    return redirect(url, msg="assignee_added")
+    return redirect(url, msg=msg)
 
 
 @router.post("/tasks/{task_id}/assignees/{user_id}/remove")
@@ -183,20 +201,19 @@ async def task_set_project(task_id: uuid.UUID, project_id: str = Form(""), ctx: 
     return redirect(url, msg="task_project_changed")
 
 
-# >>> delegate-feature:route
-@router.post("/tasks/{task_id}/delegate")
-async def task_delegate(task_id: uuid.UUID, department_id: str = Form(...), ctx: AuthContext = Depends(current),
-                        session: AsyncSession = Depends(get_session)):
-    """Голова організації передає завдання відділу: голова відділу отримує сповіщення."""
+# >>> dept-assignee:remove
+@router.post("/tasks/{task_id}/delegation/remove")
+async def task_delegation_remove(task_id: uuid.UUID, ctx: AuthContext = Depends(current),
+                                 session: AsyncSession = Depends(get_session)):
+    """Знімає відділ із завдання (лише Голова організації)."""
     url = f"/tasks/{task_id}"
     try:
-        await tasks.delegate_to_department(session, ctx.actor.org_id, ctx.actor, task_id, parse_uuid(department_id),
-                                           audit_actor(ctx))
+        await tasks.clear_delegation(session, ctx.actor.org_id, ctx.actor, task_id, audit_actor(ctx))
         await session.commit()
     except DomainError as e:
         await session.rollback()
         if (e.status == 404 and e.code == "not_found") or e.code == "forbidden":
             raise
         return redirect(url, err=e.code)
-    return redirect(url, msg="task_delegated")
-# <<< delegate-feature:route
+    return redirect(url, msg="task_delegation_removed")
+# <<< dept-assignee:remove

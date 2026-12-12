@@ -64,12 +64,29 @@
     </div>
   </div>
   {% else %}<p class="muted">Виконавців немає{% if d.children %}: завдання складається з підзавдань{% endif %}.</p>{% endfor %}
-  {% if d.can_manage and t.status not in ('done', 'cancelled') and people %}
+  {# >>> dept-assignee:status #}
+{% if d.delegation %}
+  <div class="row keyrow">
+    <div>
+      <div class="title">Відділ: {{ d.delegation.name }}</div>
+      <div class="muted">{% if d.delegation.pending %}Голова відділу отримав сповіщення й має призначити виконавця.{% else %}Голова відділу призначив виконавців.{% endif %}</div>
+    </div>
+    <div class="actions">
+      <span class="badge {{ 'warn' if d.delegation.pending else 'ok' }}">{{ 'Чекає виконавця' if d.delegation.pending else 'Призначено' }}</span>
+      {% if actor.is_owner and t.status not in ('done', 'cancelled') %}
+      <form method="post" action="/tasks/{{ t.id }}/delegation/remove" data-confirm="Зняти відділ із завдання?">{{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Зняти</button></form>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+{# <<< dept-assignee:status #}
+{% if d.can_manage and t.status not in ('done', 'cancelled') and (people or (actor.is_owner and depts)) %}
   <form method="post" action="/tasks/{{ t.id }}/assignees" class="inline">
     {{ m.csrf_field(csrf) }}
     <label>Призначити
       <select name="user_id" required><option value="" disabled selected>Оберіть</option>
         {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        {% if actor.is_owner and depts %}<optgroup label="Відділи (голова відділу призначить людину)">{% for dp in depts %}<option value="dept:{{ dp.id }}">Відділ: {{ dp.name }}</option>{% endfor %}</optgroup>{% endif %}
       </select>
     </label>
     <button class="btn" type="submit">Призначити</button>
@@ -94,6 +111,7 @@
         <label>Виконавець
           <select name="assignee_ids"><option value="">— поки без виконавця —</option>
             {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            {% if actor.is_owner and depts %}<optgroup label="Відділи (голова відділу призначить людину)">{% for dp in depts %}<option value="dept:{{ dp.id }}">Відділ: {{ dp.name }}</option>{% endfor %}</optgroup>{% endif %}
           </select>
         </label>
       </div>
@@ -120,23 +138,6 @@
 </details>
 {% endif %}
 
-{# >>> delegate-feature:button #}
-{% if d.can_manage and actor.is_owner and not d.parent and t.status not in ('done', 'cancelled') and depts %}
-<details class="card">
-  <summary class="btn">Передати відділу</summary>
-  <form method="post" action="/tasks/{{ t.id }}/delegate" class="inline">
-    {{ m.csrf_field(csrf) }}
-    <label>Відділ
-      <select name="department_id" required>
-        {% for dp in depts %}<option value="{{ dp.id }}" {{ 'selected' if t.department_id == dp.id }}>{{ dp.name }}</option>{% endfor %}
-      </select>
-    </label>
-    <button class="btn" type="submit">Передати</button>
-  </form>
-  <p class="muted">Голова відділу отримає сповіщення й призначить виконавця.</p>
-</details>
-{% endif %}
-{# <<< delegate-feature:button #}
 {% if d.can_manage and t.status not in ('done', 'cancelled') %}
 <details class="card">
   <summary class="btn">Редагувати</summary>

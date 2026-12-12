@@ -66,23 +66,26 @@ class Snapshot:
 async def _snapshot(session: AsyncSession, org_id: uuid.UUID, task: Task) -> Snapshot:
     assigns = list((await session.execute(select(TaskAssignment).where(
         TaskAssignment.organization_id == org_id, TaskAssignment.task_id == task.id))).scalars())
-    children = (await session.execute(select(Task.id, Task.status, Task.deadline).where(
+    children = (await session.execute(select(Task.id, Task.status, Task.deadline, Task.delegated_department_id).where(
         Task.organization_id == org_id, Task.parent_task_id == task.id))).all()
     child_assignees: frozenset = frozenset()
     if children:
         child_assignees = frozenset((await session.execute(select(TaskAssignment.user_id).where(
             TaskAssignment.organization_id == org_id, TaskAssignment.task_id.in_([c.id for c in children]),
             TaskAssignment.status != "declined"))).scalars())
+    child_delegated = frozenset(c.delegated_department_id for c in children if c.delegated_department_id)
     parent = parent_access = None
     if task.parent_task_id:
         parent = await _load_task(session, org_id, task.parent_task_id)
         p_ids = frozenset((await session.execute(select(TaskAssignment.user_id).where(
             TaskAssignment.organization_id == org_id, TaskAssignment.task_id == parent.id,
             TaskAssignment.status != "declined"))).scalars())
-        parent_access = TaskAccess(parent.author_id, parent.curator_id, parent.department_id, p_ids)
+        parent_access = TaskAccess(parent.author_id, parent.curator_id, parent.department_id, p_ids,
+                                   delegated_department_id=parent.delegated_department_id)
     access = TaskAccess(
         task.author_id, task.curator_id, task.department_id,
-        frozenset(a.user_id for a in assigns if a.status != "declined"), child_assignees, parent_access)
+        frozenset(a.user_id for a in assigns if a.status != "declined"), child_assignees, parent_access,
+        task.delegated_department_id, child_delegated)
     return Snapshot(task, assigns, children, access, parent)
 
 
@@ -170,22 +173,11 @@ async def _assign(session, org_id, actor: Actor, task: Task, user_id: uuid.UUID,
     await notif.emit_task_event(session, org_id, "task.assigned", task, recipients={user_id}, actor_id=actor.user_id)
 
 
-# >>> delegate-feature:helper
-async def _notify_department_head(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task: Task) -> None:
-    """Сповіщає голову відділу завдання. Без голови передавати нікому, тому це помилка, а не мовчазна втрата."""
-    people = await notif.task_people(session, org_id, task)
-    if people.dept_head is None:
-        raise DomainError("department_no_head", 409)
-    await notif.emit_task_event(session, org_id, "task.department_assigned", task,
-                                recipients={people.dept_head}, actor_id=actor.user_id)
-
-
-# <<< delegate-feature:helper
 async def create_task(
     session: AsyncSession, org_id: uuid.UUID, actor: Actor, tz: str, *, title: str, description: str | None,
     deadline: dt.datetime | None, priority: str, department_id: uuid.UUID | None, curator_id: uuid.UUID | None,
     requires_report: bool, assignee_ids: list[uuid.UUID], parent_task_id: uuid.UUID | None, audit_actor: AuditActor,
-    project_id: uuid.UUID | None = None, delegate: bool = False,
+    project_id: uuid.UUID | None = None, delegate_department_id: uuid.UUID | None = None,
 ) -> Task:
     if not policy.can_create_task(actor):
         raise DomainError("forbidden", 403)
@@ -240,8 +232,8 @@ async def create_task(
                  {"title": title, "parent_task_id": parent_task_id, "priority": priority, "deadline": deadline})
     for uid in dict.fromkeys(assignee_ids):
         await _assign(session, org_id, actor, task, uid, audit_actor)
-    if delegate and department_id and not parent_task_id and not assignee_ids:
-        await _notify_department_head(session, org_id, actor, task)  # передано відділу: голова призначить виконавця
+    if delegate_department_id:  # у списку виконавців обрано відділ: голова відділу отримає сповіщення
+        await delegate_task(session, org_id, actor, task, delegate_department_id, audit_actor)
     return task
 
 
@@ -335,35 +327,65 @@ async def set_task_project(session: AsyncSession, org_id: uuid.UUID, actor: Acto
     return task
 
 
-# >>> delegate-feature:delegate
-async def delegate_to_department(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task_id: uuid.UUID,
-                                 department_id: uuid.UUID, audit_actor: AuditActor) -> Task:
-    """Голова організації передає головне завдання відділу. Голова відділу отримує сповіщення й призначає виконавця."""
+# >>> dept-assignee:funcs
+async def delegate_task(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task: Task, department_id: uuid.UUID,
+                        audit_actor: AuditActor) -> bool:
+    """Робить відділ відповідальним за завдання або підзавдання: голова відділу отримує сповіщення й сам призначає людину."""
     if not policy.can_delegate_task(actor):
         raise DomainError("forbidden", 403)
-    task = await _load_task(session, org_id, task_id, for_update=True)
-    snap = await _snapshot(session, org_id, task)
-    _require_view(actor, snap)
-    if task.parent_task_id is not None:
-        raise DomainError("invalid_input", 400, "Підзавдання належить відділу головного завдання")
     if task.status in rules.FINAL:
         raise DomainError("task_closed", 409)
     if not (await session.execute(select(Department.id).where(
             Department.organization_id == org_id, Department.id == department_id))).first():
         raise DomainError("department_not_found", 404)
-    old = task.department_id
-    if old == department_id:
-        return task
-    task.department_id, task.updated_at = department_id, utcnow()
-    await session.execute(update(Task).where(Task.organization_id == org_id, Task.parent_task_id == task.id)
-                          .values(department_id=department_id))  # підзавдання слідують за головним
-    await session.flush()
+    if task.delegated_department_id == department_id:
+        return False
+    head = (await session.execute(select(DepartmentMembership.user_id).where(
+        DepartmentMembership.organization_id == org_id, DepartmentMembership.department_id == department_id,
+        DepartmentMembership.is_head.is_(True)))).scalar_one_or_none()
+    if head is None:
+        raise DomainError("department_no_head", 409)  # інакше завдання нікому не дійде
+    old = task.delegated_department_id
+    task.delegated_department_id, task.updated_at = department_id, utcnow()
     audit.record(session, org_id, "task.delegated", "task", task.id, audit_actor, {"from": old, "to": department_id})
-    await _notify_department_head(session, org_id, actor, task)
+    await session.flush()
+    await notif.emit_task_event(session, org_id, "task.department_assigned", task, recipients={head}, actor_id=actor.user_id)
+    return True
+
+
+async def delegate_to_department(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task_id: uuid.UUID,
+                                 department_id: uuid.UUID, audit_actor: AuditActor) -> Task:
+    """Відділ обрано в списку виконавців наявного завдання (або підзавдання)."""
+    task = await _load_task(session, org_id, task_id, for_update=True)
+    snap = await _snapshot(session, org_id, task)
+    _require_view(actor, snap)
+    await delegate_task(session, org_id, actor, task, department_id, audit_actor)
     return task
 
 
-# <<< delegate-feature:delegate
+async def clear_delegation(session: AsyncSession, org_id: uuid.UUID, actor: Actor, task_id: uuid.UUID,
+                           audit_actor: AuditActor) -> Task:
+    if not policy.can_delegate_task(actor):
+        raise DomainError("forbidden", 403)
+    task = await _load_task(session, org_id, task_id, for_update=True)
+    snap = await _snapshot(session, org_id, task)
+    _require_view(actor, snap)
+    if task.delegated_department_id is not None:
+        old, task.delegated_department_id, task.updated_at = task.delegated_department_id, None, utcnow()
+        audit.record(session, org_id, "task.delegation_removed", "task", task.id, audit_actor, {"from": old})
+        await session.flush()
+    return task
+
+
+async def _delegation_info(session: AsyncSession, org_id: uuid.UUID, task: Task, snap: Snapshot) -> dict | None:
+    if task.delegated_department_id is None:
+        return None
+    name = (await session.execute(select(Department.name).where(
+        Department.organization_id == org_id, Department.id == task.delegated_department_id))).scalar_one_or_none()
+    return {"id": task.delegated_department_id, "name": name or "—", "pending": not snap.access.assignee_ids}
+
+
+# <<< dept-assignee:funcs
 async def add_assignee(session, org_id, actor: Actor, task_id, user_id, audit_actor) -> None:
     task = await _load_task(session, org_id, task_id, for_update=True)
     snap = await _snapshot(session, org_id, task)
@@ -482,11 +504,15 @@ def _apply_scope(stmt, org_id: uuid.UUID, actor: Actor, scope: str):
             TaskAssignment.status != "declined")
         return stmt.where(Task.id.in_(mine))
     if scope == "managed":
-        stmt = stmt.where(Task.parent_task_id.is_(None))
+        head = actor.is_dept_head and actor.department_id is not None and not actor.is_owner
+        # голова відділу бачить у «Під моїм керівництвом» і підзавдання, доручені його відділу
+        stmt = stmt.where(or_(Task.parent_task_id.is_(None), Task.delegated_department_id == actor.department_id)
+                          if head else Task.parent_task_id.is_(None))
         if not actor.is_owner:
             conds = [Task.author_id == actor.user_id, Task.curator_id == actor.user_id]
             if actor.is_dept_head and actor.department_id:
                 conds.append(Task.department_id == actor.department_id)
+                conds.append(Task.delegated_department_id == actor.department_id)
             stmt = stmt.where(or_(*conds))
         return stmt
     raise DomainError("invalid_input")
@@ -553,9 +579,10 @@ _ACTION_TEXT = {
     "task.submit": "здано на перевірку", "task.approve": "результат підтверджено",
     "task.reject": "повернуто на доопрацювання", "task.cancel": "скасовано", "task.reopen": "відкрито знову",
     "task.attachment_added": "додано файл", "task.attachment_removed": "видалено файл",
-# >>> delegate-feature:history
-    "task.delegated": "передано відділу",
-# <<< delegate-feature:history
+# >>> dept-assignee:history
+    "task.delegated": "відділ призначено відповідальним",
+    "task.delegation_removed": "відділ знято",
+# <<< dept-assignee:history
 }
 _FIELD_TEXT = {"title": "назву", "description": "опис", "priority": "пріоритет", "deadline": "дедлайн",
                "curator_id": "куратора", "requires_report": "вимогу звіту"}
@@ -606,7 +633,8 @@ async def get_detail(session: AsyncSession, org_id: uuid.UUID, actor: Actor, tas
     now = utcnow()
     return {
         "task": task, "ctx": ctx, "actions": rules.available_actions(ctx), "department_name": dept, "project": project,
-        "parent": snap.parent, "overdue": rules.is_overdue(task.status, task.deadline, now),
+        "parent": snap.parent, "delegation": await _delegation_info(session, org_id, task, snap),
+        "overdue": rules.is_overdue(task.status, task.deadline, now),
         "author": names.get(task.author_id), "curator": names.get(task.curator_id),
         "assignees": [{"user_id": a.user_id, "name": names.get(a.user_id, "—"), "status": a.status,
                        "reason": a.decline_reason} for a in snap.assigns],

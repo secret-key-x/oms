@@ -28,6 +28,11 @@ class Task(Base, TimestampMixin):
         ForeignKeyConstraint(["organization_id", "project_id"], ["projects.organization_id", "projects.id"],
                              name="fk_tasks_project", ondelete="RESTRICT"),
         Index("ix_tasks_org_project", "organization_id", "project_id"),
+# >>> dept-assignee:args
+        ForeignKeyConstraint(["organization_id", "delegated_department_id"], ["departments.organization_id", "departments.id"],
+                             name="fk_tasks_delegated_department", ondelete="RESTRICT"),
+        Index("ix_tasks_org_delegated", "organization_id", "delegated_department_id"),
+# <<< dept-assignee:args
         CheckConstraint("status in ('created','pending_acceptance','in_progress','needs_help','in_review','done','cancelled')",
                         name="ck_tasks_status"),
         CheckConstraint("priority in ('low','normal','high','critical')", name="ck_tasks_priority"),
@@ -46,6 +51,9 @@ class Task(Base, TimestampMixin):
     organization_id: Mapped[uuid.UUID] = org_fk()
     parent_task_id: Mapped[uuid.UUID | None] = mapped_column()
     project_id: Mapped[uuid.UUID | None] = mapped_column()
+# >>> dept-assignee:column
+    delegated_department_id: Mapped[uuid.UUID | None] = mapped_column()  # відділ, якому доручено призначити виконавця
+# <<< dept-assignee:column
     title: Mapped[str] = mapped_column(String(300))
     description: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(24), default="created", server_default="created")
