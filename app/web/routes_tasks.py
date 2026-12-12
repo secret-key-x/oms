@@ -12,6 +12,8 @@ from app.modules.permissions import policy
 from app.modules.projects import service as projects_service
 from app.modules.tasks import service as tasks
 from app.modules.attachments import service as attachments_service
+from app.modules.notifications import reminder_config
+from app.modules.notifications import reminders as rem
 from app.web.deps import audit_actor, csrf_protect, current, parse_uuid, redirect, render
 
 router = APIRouter(dependencies=[Depends(csrf_protect)])
@@ -103,6 +105,9 @@ async def task_detail(task_id: uuid.UUID, request: Request, ctx: AuthContext = D
     extra["people_all"] = extra["people"]
     extra["people"] = [p for p in extra["people"] if p["id"] not in active]
     extra["att"] = await attachments_service.for_detail(session, ctx.actor.org_id, ctx.actor, d)
+# >>> reminders-flex:view
+    extra["rem"] = await reminder_cfg_view(session, ctx, d)
+# <<< reminders-flex:view
     return render(request, "task_detail.html", ctx, d=d, **extra)
 
 
@@ -217,3 +222,32 @@ async def task_delegation_remove(task_id: uuid.UUID, ctx: AuthContext = Depends(
         return redirect(url, err=e.code)
     return redirect(url, msg="task_delegation_removed")
 # <<< dept-assignee:remove
+
+
+# >>> reminders-flex:route
+async def reminder_cfg_view(session: AsyncSession, ctx: AuthContext, d: dict) -> dict:
+    return await reminder_config.task_view(session, ctx.actor.org_id, d["task"], ctx.tz, d["can_manage"])
+
+
+@router.post("/tasks/{task_id}/reminders")
+async def task_reminders(task_id: uuid.UUID, preset: str = Form(""), kind: list[str] = Form(default=[]),
+                         offset: list[str] = Form(default=[]), offset_unit: list[str] = Form(default=[]),
+                         count: list[str] = Form(default=[]), every: list[str] = Form(default=[]),
+                         every_unit: list[str] = Form(default=[]), to: list[str] = Form(default=[]),
+                         ctx: AuthContext = Depends(current), session: AsyncSession = Depends(get_session)):
+    """Власні нагадування завдання: рядки форми або шаблон. Порожня форма означає «без нагадувань»."""
+    url = f"/tasks/{task_id}"
+    try:
+        rules = rem.preset_rules(preset) if preset else rem.rows_to_rules(kind, offset, offset_unit, count, every, every_unit, to)
+        await reminder_config.set_task_rules(session, ctx.actor.org_id, ctx.actor, task_id, rules, audit_actor(ctx))
+        await session.commit()
+    except ValueError:
+        await session.rollback()
+        return redirect(url, err="reminder_invalid")
+    except DomainError as e:
+        await session.rollback()
+        if e.status == 404 and e.code == "not_found":
+            raise
+        return redirect(url, err=e.code)
+    return redirect(url, msg="reminders_saved")
+# <<< reminders-flex:route

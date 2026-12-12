@@ -19,6 +19,8 @@ from app.modules.members import service as members
 from app.modules.permissions import policy
 from app.modules.birthdays.settings import parse_settings as parse_birthday_settings
 from app.modules.dashboard import service as dashboard
+from app.modules.notifications import reminder_config
+from app.modules.notifications import reminders as rem
 from app.modules.notifications import service as notif
 from app.models import Organization
 from app.modules.audit import service as audit_service
@@ -209,6 +211,7 @@ async def _settings_extras(session: AsyncSession, ctx: AuthContext) -> dict:
         "valid_scopes": keys.VALID_SCOPES, "can_keys": policy.can_manage_api_keys(ctx.actor),
         "bot_enabled": await notif.get_bot_enabled(session, ctx.actor.org_id, ctx.actor.user_id),
         "birthday_cfg": parse_birthday_settings((org.settings or {}).get("birthdays")),
+        "rem_org": reminder_config.org_form_view(org.settings) if ctx.actor.is_owner else None,
     }
 
 
@@ -331,3 +334,26 @@ async def update_account(current_password: str = Form(""), new_password: str = F
         await session.rollback()
         return redirect("/settings", err=e.code)
     return redirect("/settings", msg="account_saved")
+
+
+# >>> reminders-flex:route
+@router.post("/settings/reminders")
+async def save_reminders(preset: str = Form(""), kind: list[str] = Form(default=[]), offset: list[str] = Form(default=[]),
+                         offset_unit: list[str] = Form(default=[]), count: list[str] = Form(default=[]),
+                         every: list[str] = Form(default=[]), every_unit: list[str] = Form(default=[]),
+                         to: list[str] = Form(default=[]), ctx: AuthContext = Depends(current),
+                         session: AsyncSession = Depends(get_session)):
+    """Нагадування за замовчуванням для всієї організації (лише Голова)."""
+    _require(ctx.actor.is_owner)
+    try:
+        rules = rem.preset_rules(preset) if preset else rem.rows_to_rules(kind, offset, offset_unit, count, every, every_unit, to)
+        await reminder_config.set_org_rules(session, ctx.actor.org_id, ctx.actor, rules, audit_actor(ctx))
+        await session.commit()
+    except ValueError:
+        await session.rollback()
+        return redirect("/settings", err="reminder_invalid")
+    except DomainError as e:
+        await session.rollback()
+        return redirect("/settings", err=e.code)
+    return redirect("/settings", msg="reminders_saved")
+# <<< reminders-flex:route

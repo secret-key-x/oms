@@ -4,6 +4,7 @@ import uuid
 from sqlalchemy import (
     Boolean, CheckConstraint, DateTime, ForeignKeyConstraint, Index, SmallInteger, String, Text, UniqueConstraint, text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, org_fk, pk, utcnow
@@ -18,7 +19,8 @@ class Task(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("organization_id", "id", name="uq_tasks_org_id"),
         UniqueConstraint("organization_id", "system_key", name="uq_tasks_org_system_key"),
-        Index("ix_tasks_reminders", "deadline", postgresql_where=text("reminder_step < 4 AND deadline IS NOT NULL")),
+        Index("ix_tasks_reminders", "next_reminder_at",
+              postgresql_where=text("deadline IS NOT NULL AND status NOT IN ('done', 'cancelled')")),
         ForeignKeyConstraint(["organization_id", "author_id"], _USER, name="fk_tasks_author", ondelete="RESTRICT"),
         ForeignKeyConstraint(["organization_id", "curator_id"], _USER, name="fk_tasks_curator", ondelete="RESTRICT"),
         ForeignKeyConstraint(["organization_id", "department_id"], ["departments.organization_id", "departments.id"],
@@ -66,6 +68,10 @@ class Task(Base, TimestampMixin):
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     system_key: Mapped[str | None] = mapped_column(String(160))  # ключ системного завдання (дедуплікація), напр. birthday:<user>:<рік>
     reminder_step: Mapped[int] = mapped_column(SmallInteger, default=0, server_default=text("0"))  # останній надісланий крок нагадування
+# >>> reminders-flex:columns
+    reminder_rules: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))  # власні правила нагадувань; NULL означає «як в організації», [] без нагадувань
+    next_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # коли планувальник має глянути на завдання; NULL означає «перерахувати»
+# <<< reminders-flex:columns
 
 
 class TaskAssignment(Base):

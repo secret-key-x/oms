@@ -291,6 +291,7 @@ async def update_task(
         await session.flush()
         if "deadline" in changes:
             task.reminder_step = 0  # новий дедлайн: нагадування починаються спочатку
+            task.next_reminder_at = None
             people = await notif.task_people(session, org_id, task)
             await notif.emit_task_event(session, org_id, "task.deadline_changed", task,
                                         recipients=people.assignees | {people.confirmer}, actor_id=actor.user_id)
@@ -579,6 +580,9 @@ _ACTION_TEXT = {
     "task.submit": "здано на перевірку", "task.approve": "результат підтверджено",
     "task.reject": "повернуто на доопрацювання", "task.cancel": "скасовано", "task.reopen": "відкрито знову",
     "task.attachment_added": "додано файл", "task.attachment_removed": "видалено файл",
+# >>> reminders-flex:history
+    "task.reminders_changed": "змінено нагадування",
+# <<< reminders-flex:history
 # >>> dept-assignee:history
     "task.delegated": "відділ призначено відповідальним",
     "task.delegation_removed": "відділ знято",

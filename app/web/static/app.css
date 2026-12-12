@@ -315,3 +315,15 @@ a.card:active, .notif:active { border-color: var(--accent); }
 
 /* --- Етап 9: вкладення --- */
 .thumb { display: block; max-width: 220px; max-height: 160px; margin-top: 6px; border-radius: 8px; border: 1px solid var(--border); }
+
+/* >>> reminders-flex:css */
+.remhead, .remrow { display: grid; gap: 6px; grid-template-columns: 1fr; }
+.remhead { display: none; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.remrow { padding: 8px 0; border-top: 1px solid var(--border); }
+@media (min-width: 820px) {
+  .remhead { display: grid; grid-template-columns: 1.2fr .8fr .6fr .6fr .8fr .6fr 1.3fr; }
+  .remrow { grid-template-columns: 1.2fr .8fr .6fr .6fr .8fr .6fr 1.3fr; align-items: center; }
+}
+.remsched, .remlines { margin: .4rem 0; padding-left: 1.1rem; }
+.remsched li.done { color: var(--muted); }
+/* <<< reminders-flex:css */

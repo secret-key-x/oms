@@ -71,6 +71,9 @@ ERRORS = {
     "init_data_invalid": "Не вдалося підтвердити вхід через Telegram.",
     "password_weak": "Пароль має містити щонайменше 12 символів.",
     "email_taken": "Ця пошта вже використовується в організації.",
+# >>> reminders-flex:error
+    "reminder_invalid": "Нагадування вказано некоректно. Час від 1 хвилини до 90 днів, разів від 1 до 20, не більше 10 правил і 60 нагадувань.",
+# <<< reminders-flex:error
 # >>> dept-assignee:error
     "department_no_head": "У цього відділу немає голови. Спочатку призначте голову відділу.",
 # <<< dept-assignee:error
@@ -118,6 +121,9 @@ MESSAGES = {
     "member_updated": "Дані учасника збережено.",
     "member_deactivated": "Учасника деактивовано.",
     "account_saved": "Пошту й пароль збережено.",
+# >>> reminders-flex:message
+    "reminders_saved": "Нагадування збережено.",
+# <<< reminders-flex:message
 # >>> dept-assignee:message
     "task_delegated": "Відділ призначено, голову відділу сповіщено.",
     "task_delegation_removed": "Відділ знято із завдання.",

@@ -27,6 +27,9 @@ ACTION_LABELS = {
     "meeting.deleted": "Опитування часу видалено",
     "announcement.sent": "Надіслано оголошення", "organization.settings_updated": "Змінено налаштування організації",
     "department.updated": "Змінено відділ", "user.account_updated": "Змінено пошту чи пароль Голови",
+# >>> reminders-flex:label
+    "task.reminders_changed": "Змінено нагадування завдання",
+# <<< reminders-flex:label
 # >>> dept-assignee:label
     "task.delegated": "Відділ призначено відповідальним за завдання",
     "task.delegation_removed": "Відділ знято із завдання",

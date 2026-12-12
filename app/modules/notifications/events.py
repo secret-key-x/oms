@@ -1,6 +1,8 @@
 """Типи подій, тексти повідомлень і формат JSON для бота. Чисті функції без БД."""
 import datetime as dt
 
+from app.modules.notifications.reminders import human_minutes
+
 EVENT_LABELS = {
     "task.assigned": "Призначено завдання",
     "task.unassigned": "Знято із завдання",
@@ -54,9 +56,11 @@ def render_message(event: str, *, title: str = "", actor: str | None = None, not
         "task.declined": ("Завдання відхилено", f"Завдання «{t}» відхилено: {a}." + why),
         "task.deadline_reminder": ("Нагадування про дедлайн", (
             f"До дедлайну завдання «{t}» лишилося менше двох годин ({deadline})." if step == "r2"
+            else f"До дедлайну завдання «{t}» лишилося близько {human_minutes(step[2:])} ({deadline})." if (step or "").startswith("m:")
             else f"До дедлайну завдання «{t}» лишилося менше доби ({deadline}).")),
         "task.overdue": ("Завдання прострочено", (
             f"Завдання «{t}» досі не виконано, дедлайн був {deadline}." if step == "overdue_repeat"
+            else f"Завдання «{t}» прострочено вже понад {human_minutes(step[2:])}, дедлайн був {deadline}." if (step or "").startswith("o:") and step != "o:0"
             else f"Завдання «{t}» прострочено, дедлайн був {deadline}.")),
         "task.subtask_done": ("Підзавдання виконано", f"Підзавдання «{t}» виконано: {a}."),
         "task.needs_help": ("Потрібна допомога", f"Потрібна допомога із завданням «{t}» ({a})." + (f" {n}" if n else "")),

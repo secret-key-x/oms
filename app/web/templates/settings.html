@@ -58,6 +58,16 @@
 </section>
 {% endif %}
 
+{# >>> reminders-flex:block #}
+{% if actor.is_owner and rem_org %}
+{% import '_reminders.html' as rm %}
+<section class="card">
+  <h2>Нагадування про дедлайни (за замовчуванням)</h2>
+  <p class="muted">Діють для всіх завдань, де не задано власних нагадувань (їх можна задати на сторінці завдання).</p>
+  {{ rm.editor('/settings/reminders', rem_org, csrf) }}
+</section>
+{% endif %}
+{# <<< reminders-flex:block #}
 <section class="card">
   <h2>Розділи</h2>
   <div class="actions"><a class="btn" href="/projects">Проєкти</a><a class="btn" href="/meetings">Опитування часу</a><a class="btn" href="/departments">Відділи</a><a class="btn" href="/members">Команда</a><a class="btn" href="/notifications">Сповіщення</a>{% if can_keys %}<a class="btn" href="/integrations">Інтеграції</a>{% endif %}{% if actor.is_owner or actor.is_dept_head %}<a class="btn" href="/analytics">Аналітика</a>{% endif %}{% if can_keys %}<a class="btn" href="/audit">Журнал подій</a>{% endif %}</div>
