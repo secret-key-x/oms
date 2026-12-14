@@ -28,6 +28,7 @@ from app.web.routes_attachments import router as attachments_router
 from app.web.routes_meetings import router as meetings_router
 from app.web.routes_public_meetings import router as public_meetings_router
 from app.web.routes_tasks import router as tasks_router
+from app.web.routes_reminders import router as reminders_router
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://telegram.org; "
        "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; base-uri 'none'; form-action 'self'")
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(org_router)
     app.include_router(tasks_router)
+    app.include_router(reminders_router)
     app.include_router(projects_router)
     app.include_router(dashboard_router)
     app.include_router(notifications_router)

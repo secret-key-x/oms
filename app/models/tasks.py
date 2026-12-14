@@ -68,10 +68,8 @@ class Task(Base, TimestampMixin):
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     system_key: Mapped[str | None] = mapped_column(String(160))  # ключ системного завдання (дедуплікація), напр. birthday:<user>:<рік>
     reminder_step: Mapped[int] = mapped_column(SmallInteger, default=0, server_default=text("0"))  # останній надісланий крок нагадування
-# >>> reminders-flex:columns
-    reminder_rules: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))  # власні правила нагадувань; NULL означає «як в організації», [] без нагадувань
+    reminder_rules: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))  # плашки нагадувань завдання; NULL означає «як в організації», [] без нагадувань
     next_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # коли планувальник має глянути на завдання; NULL означає «перерахувати»
-# <<< reminders-flex:columns
 
 
 class TaskAssignment(Base):

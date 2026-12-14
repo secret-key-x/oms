@@ -1,7 +1,7 @@
 """Типи подій, тексти повідомлень і формат JSON для бота. Чисті функції без БД."""
 import datetime as dt
 
-from app.modules.notifications.reminders import human_minutes
+from app.modules.notifications.reminder_rules import human_minutes
 
 EVENT_LABELS = {
     "task.assigned": "Призначено завдання",

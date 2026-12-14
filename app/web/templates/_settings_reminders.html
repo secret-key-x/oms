@@ -1,0 +1,60 @@
+{% import '_macros.html' as m %}
+{% import '_reminder_fields.html' as rf %}
+{% if actor.is_owner and rem_org %}
+<section class="card">
+  <h2>Нагадування про дедлайни</h2>
+  <p class="muted">Як це працює. Нагадування складаються з правил: «коли» (до чи після дедлайну), «за скільки», «скільки разів» і «крок». Приклад: до дедлайну, 30 хвилин, 4 рази, крок порожній дає нагадування за 2 год, 1 год 30 хв, 1 год і 30 хв. «Кому» це виконавці, куратор або обоє. Шаблон це набір таких правил з назвою й описом. Люди додають шаблони до завдань і підзавдань як плашки, а ще можуть створити своє нагадування. Шаблон копіюється в завдання, тому його подальші зміни вже створені нагадування не чіпають.</p>
+  <form method="post" action="/settings/reminders/default" class="inline">
+    {{ m.csrf_field(csrf) }}
+    <label>За замовчуванням для завдань (зараз: {{ rem_org.default_label }})
+      <select name="template">
+        <option value="" {{ 'selected' if rem_org.default == '' }}>Стандартні: за добу, за 2 год, у момент дедлайну, ще раз через 12 год</option>
+        <option value="off" {{ 'selected' if rem_org.default == 'off' }}>Без нагадувань</option>
+        {% for t in rem_org.templates %}<option value="{{ t.id }}" {{ 'selected' if rem_org.default == t.id }}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn" type="submit">Зберегти</button>
+  </form>
+
+  <h3>Шаблони</h3>
+  {% for t in rem_org.templates %}
+  <div class="row keyrow">
+    <div class="grow">
+      <div class="title">{{ t.name }}{% if t.is_default %} <span class="badge ok">за замовчуванням</span>{% endif %}</div>
+      {% if t.description %}<div class="muted">{{ t.description }}</div>{% endif %}
+      {% for line in t.lines %}
+      <div class="muted">• {{ line }}
+        {% if t.lines|length > 1 %}
+        <form method="post" action="/settings/reminders/templates/{{ t.id }}/rules/{{ loop.index0 }}/delete" class="inline">{{ m.csrf_field(csrf) }}<button class="btn small" type="submit">Прибрати</button></form>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <details>
+        <summary class="btn small">Додати правило до шаблону</summary>
+        <form method="post" action="/settings/reminders/templates/{{ t.id }}/rules" class="stack">
+          {{ m.csrf_field(csrf) }}{{ rf.fields() }}
+          <button class="btn small primary" type="submit">Додати правило</button>
+        </form>
+      </details>
+    </div>
+    <form method="post" action="/settings/reminders/templates/{{ t.id }}/delete" data-confirm="Видалити шаблон «{{ t.name }}»? Уже створені нагадування в завданнях лишаться.">
+      {{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button>
+    </form>
+  </div>
+  {% else %}<p class="muted">Шаблонів ще немає.</p>{% endfor %}
+
+  {% if rem_org.can_add %}
+  <details>
+    <summary class="btn">Створити шаблон</summary>
+    <form method="post" action="/settings/reminders/templates" class="stack">
+      {{ m.csrf_field(csrf) }}
+      <label>Назва <input name="name" required maxlength="60" placeholder="Інтенсивний"></label>
+      <label>Опис (як це працює, для людей, що обирають шаблон) <textarea name="description" rows="2" maxlength="300" placeholder="Кожні пів години в останні дві години"></textarea></label>
+      <p class="muted">Перше правило шаблону. Інші можна додати після створення.</p>
+      {{ rf.fields() }}
+      <button class="btn primary" type="submit">Створити шаблон</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}

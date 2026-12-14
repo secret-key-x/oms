@@ -580,9 +580,7 @@ _ACTION_TEXT = {
     "task.submit": "здано на перевірку", "task.approve": "результат підтверджено",
     "task.reject": "повернуто на доопрацювання", "task.cancel": "скасовано", "task.reopen": "відкрито знову",
     "task.attachment_added": "додано файл", "task.attachment_removed": "видалено файл",
-# >>> reminders-flex:history
     "task.reminders_changed": "змінено нагадування",
-# <<< reminders-flex:history
 # >>> dept-assignee:history
     "task.delegated": "відділ призначено відповідальним",
     "task.delegation_removed": "відділ знято",

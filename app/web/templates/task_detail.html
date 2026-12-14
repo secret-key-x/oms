@@ -164,16 +164,7 @@
 </details>
 {% endif %}
 
-{# >>> reminders-flex:block #}
-{% if rem %}
-{% import '_reminders.html' as rm %}
-<details class="card" {{ 'open' if rem.source == 'task' }}>
-  <summary class="btn">Нагадування{% if rem.source == 'task' %} · власні{% endif %}</summary>
-  {{ rm.schedule(rem) }}
-  {% if rem.can_edit %}{{ rm.editor('/tasks/' ~ t.id ~ '/reminders', rem, csrf) }}{% endif %}
-</details>
-{% endif %}
-{# <<< reminders-flex:block #}
+{% include '_task_reminders.html' %}
 {% include '_task_attachments.html' %}
 
 <section class="card">

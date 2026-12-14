@@ -1,0 +1,52 @@
+{% import '_macros.html' as m %}
+{% import '_reminder_fields.html' as rf %}
+{% if rem %}
+<details class="card" {{ 'open' if rem.source == 'task' }}>
+  <summary class="btn">Нагадування ({{ rem.plates|length }})</summary>
+  <p class="muted">Кожна плашка це окреме нагадування або набір із шаблону. За замовчуванням є одна, її можна доповнити іншими: готовими шаблонами Голови чи власним нагадуванням.{% if rem.source != 'task' %} Зараз використовуються налаштування організації.{% endif %}</p>
+  {% if not rem.has_deadline %}<p class="muted">У завдання немає дедлайну, тому нагадувань не буде.</p>{% endif %}
+
+  {% for p in rem.plates %}
+  <div class="row keyrow">
+    <div class="grow">
+      <div class="title">{{ p.title }} <span class="badge {{ 'accent' if p.origin == 'template' else '' }}">{{ {'template': 'шаблон', 'custom': 'своє', 'default': 'за замовчуванням'}[p.origin] }}</span></div>
+      {% for line in p.lines %}<div class="muted">{{ line }}</div>{% endfor %}
+    </div>
+    {% if rem.can_edit %}
+    <form method="post" action="/tasks/{{ t.id }}/reminders/{{ loop.index0 }}/delete" data-confirm="Видалити це нагадування?">
+      {{ m.csrf_field(csrf) }}<button class="btn small danger" type="submit">Видалити</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}<p class="muted">Нагадувань немає.</p>{% endfor %}
+
+  {% if rem.schedule %}
+  <h3>Розклад</h3>
+  <ul>{% for s in rem.schedule %}<li class="{{ 'muted' if s.sent }}">{{ '✓' if s.sent else '•' }} {{ s.at }} <span class="muted">{{ s.label }}</span></li>{% endfor %}</ul>
+  {% if rem.total > rem.schedule|length %}<p class="muted">Показано перші {{ rem.schedule|length }} із {{ rem.total }}.</p>{% endif %}
+  {% endif %}
+
+  {% if rem.can_edit %}
+  <h3>Додати нагадування</h3>
+  <form method="post" action="/tasks/{{ t.id }}/reminders/add" class="stack">
+    {{ m.csrf_field(csrf) }}
+    <label>Шаблон
+      <select name="template">
+        <option value="">— своє нагадування (заповніть поля нижче) —</option>
+        {% for tpl in rem.templates %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if rem.templates %}
+    <ul class="muted">{% for tpl in rem.templates %}<li><strong>{{ tpl.name }}</strong>{% if tpl.description %}: {{ tpl.description }}{% endif %}. Працює так: {{ tpl.lines|join('; ') }}</li>{% endfor %}</ul>
+    {% endif %}
+    {{ rf.fields() }}
+    <button class="btn primary" type="submit">Додати</button>
+  </form>
+  {% if rem.source == 'task' %}
+  <form method="post" action="/tasks/{{ t.id }}/reminders/reset" data-confirm="Повернути нагадування до налаштувань організації?">
+    {{ m.csrf_field(csrf) }}<button class="btn small" type="submit">Повернути до налаштувань організації</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</details>
+{% endif %}
